@@ -5,10 +5,31 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/data/membership";
 import { STAGE_VALUES, type Stage } from "@/lib/constants/stages";
+import {
+  NDA_STATUS_VALUES,
+  PRIORITY_VALUES,
+  SOURCE_TYPE_VALUES,
+  type NdaStatus,
+  type Priority,
+  type SourceType,
+} from "@/lib/constants/deal-fields";
 
 type Result<T = undefined> =
   | (T extends undefined ? { ok: true } : { ok: true; data: T })
   | { ok: false; error: string };
+
+function parsePriority(raw: string | null): Priority | null {
+  if (!raw) return null;
+  return PRIORITY_VALUES.includes(raw as Priority) ? (raw as Priority) : null;
+}
+function parseSourceType(raw: string | null): SourceType | null {
+  if (!raw) return null;
+  return SOURCE_TYPE_VALUES.includes(raw as SourceType) ? (raw as SourceType) : null;
+}
+function parseNda(raw: string | null): NdaStatus | null {
+  if (!raw) return null;
+  return NDA_STATUS_VALUES.includes(raw as NdaStatus) ? (raw as NdaStatus) : null;
+}
 
 export async function createDeal(formData: FormData): Promise<Result<{ dealId: string }>> {
   const membership = await getCurrentMembership();
@@ -97,6 +118,63 @@ export async function setDealOwner(formData: FormData): Promise<Result> {
 
   revalidatePath(`/deals/${dealId}`);
   revalidatePath("/deals");
+  return { ok: true };
+}
+
+export async function updateDealPriority(formData: FormData): Promise<Result> {
+  const dealId = formData.get("deal_id") as string | null;
+  const priority = parsePriority(formData.get("priority") as string | null);
+  if (!dealId) return { ok: false, error: "Missing deal id." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("deals").update({ priority }).eq("id", dealId);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath(`/deals/${dealId}`);
+  revalidatePath("/deals");
+  return { ok: true };
+}
+
+export async function updateDealSupportingInfo(formData: FormData): Promise<Result> {
+  const dealId = formData.get("deal_id") as string | null;
+  if (!dealId) return { ok: false, error: "Missing deal id." };
+
+  const sector = (formData.get("sector") as string | null)?.trim() || null;
+  const round = (formData.get("round") as string | null)?.trim() || null;
+  const dealSizeRaw = formData.get("deal_size_usd") as string | null;
+  const dealSize = dealSizeRaw && dealSizeRaw.trim() ? Number(dealSizeRaw) : null;
+  const ndaStatus = parseNda(formData.get("nda_status") as string | null);
+
+  if (dealSize !== null && (Number.isNaN(dealSize) || dealSize < 0)) {
+    return { ok: false, error: "Deal size must be a non-negative number." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("deals")
+    .update({ sector, round, deal_size_usd: dealSize, nda_status: ndaStatus })
+    .eq("id", dealId);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath(`/deals/${dealId}`);
+  return { ok: true };
+}
+
+export async function updateDealSource(formData: FormData): Promise<Result> {
+  const dealId = formData.get("deal_id") as string | null;
+  if (!dealId) return { ok: false, error: "Missing deal id." };
+
+  const sourceType = parseSourceType(formData.get("source_type") as string | null);
+  const sourceNotes = (formData.get("source_notes") as string | null)?.trim() || null;
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("deals")
+    .update({ source_type: sourceType, source_notes: sourceNotes })
+    .eq("id", dealId);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath(`/deals/${dealId}`);
   return { ok: true };
 }
 

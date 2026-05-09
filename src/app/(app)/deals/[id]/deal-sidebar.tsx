@@ -1,5 +1,7 @@
 import { DealDetailsCard } from "./details-card";
 import { FilesSection } from "./files-section";
+import { SourceCard } from "./source-card";
+import { SupportingInfoCard } from "./supporting-info-card";
 import { TagsSection } from "./tags-section";
 
 interface Props {
@@ -10,6 +12,12 @@ interface Props {
     website: string | null;
     country: string | null;
     createdAt: string;
+    sector: string | null;
+    round: string | null;
+    dealSizeUsd: number | null;
+    ndaStatus: string | null;
+    sourceType: string | null;
+    sourceNotes: string | null;
   };
   files: Array<{
     id: string;
@@ -20,9 +28,10 @@ interface Props {
     created_at: string;
   }>;
   tags: Array<{ id: string; name: string }>;
+  originatorName: string | null;
 }
 
-export function DealSidebar({ deal, files, tags }: Props) {
+export function DealSidebar({ deal, files, tags, originatorName }: Props) {
   return (
     <aside className="space-y-8">
       <DealDetailsCard
@@ -32,6 +41,21 @@ export function DealSidebar({ deal, files, tags }: Props) {
         website={deal.website}
         country={deal.country}
         createdAt={deal.createdAt}
+      />
+
+      <SupportingInfoCard
+        dealId={deal.id}
+        sector={deal.sector}
+        round={deal.round}
+        dealSizeUsd={deal.dealSizeUsd}
+        ndaStatus={deal.ndaStatus}
+      />
+
+      <SourceCard
+        dealId={deal.id}
+        sourceType={deal.sourceType}
+        sourceNotes={deal.sourceNotes}
+        originatorName={originatorName}
       />
 
       <section>

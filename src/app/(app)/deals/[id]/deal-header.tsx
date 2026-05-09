@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 
-import { setDealOwner, updateDealStage } from "@/lib/actions/deals";
+import { setDealOwner, updateDealPriority, updateDealStage } from "@/lib/actions/deals";
 import { STAGES, STAGE_LABEL, type Stage } from "@/lib/constants/stages";
+import { PRIORITIES } from "@/lib/constants/deal-fields";
 
 interface OrgUser {
   userId: string;
@@ -17,28 +18,40 @@ interface Props {
   description: string | null;
   stage: Stage;
   ownerId: string | null;
+  priority: string | null;
   orgUsers: OrgUser[];
 }
 
-export function DealHeader({ dealId, name, description, stage, ownerId, orgUsers }: Props) {
+export function DealHeader({
+  dealId,
+  name,
+  description,
+  stage,
+  ownerId,
+  priority,
+  orgUsers,
+}: Props) {
   const [, startTransition] = useTransition();
 
   function handleStageChange(newStage: string) {
     const fd = new FormData();
     fd.set("deal_id", dealId);
     fd.set("stage", newStage);
-    startTransition(() => {
-      void updateDealStage(fd);
-    });
+    startTransition(() => void updateDealStage(fd));
   }
 
   function handleOwnerChange(newOwner: string) {
     const fd = new FormData();
     fd.set("deal_id", dealId);
     fd.set("owner_id", newOwner);
-    startTransition(() => {
-      void setDealOwner(fd);
-    });
+    startTransition(() => void setDealOwner(fd));
+  }
+
+  function handlePriorityChange(newPriority: string) {
+    const fd = new FormData();
+    fd.set("deal_id", dealId);
+    fd.set("priority", newPriority);
+    startTransition(() => void updateDealPriority(fd));
   }
 
   return (
@@ -46,7 +59,7 @@ export function DealHeader({ dealId, name, description, stage, ownerId, orgUsers
       <h1 className="text-3xl font-semibold tracking-tight">{name}</h1>
       {description && <p className="text-muted-foreground">{description}</p>}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <SelectControl
           label="Stage"
           value={stage}
@@ -65,6 +78,12 @@ export function DealHeader({ dealId, name, description, stage, ownerId, orgUsers
           ]}
           onChange={handleOwnerChange}
         />
+        <SelectControl
+          label="Priority"
+          value={priority ?? ""}
+          options={[{ value: "", label: "—" }, ...PRIORITIES]}
+          onChange={handlePriorityChange}
+        />
       </div>
     </div>
   );
@@ -78,7 +97,7 @@ function SelectControl({
 }: {
   label: string;
   value: string;
-  options: Array<{ value: string; label: string }>;
+  options: ReadonlyArray<{ value: string; label: string }>;
   onChange: (v: string) => void;
 }) {
   return (

@@ -1,27 +1,56 @@
 /**
- * Seed script — populates an org with ~15 realistic-looking deals plus tags
- * and AI/user comments, so an empty pipeline doesn't make the deployed app
- * look like a wireframe.
+ * Seed script — populates an org with ~15 realistic deals plus tags, comments,
+ * supporting info, source tracking, and contacts. So an empty pipeline
+ * doesn't make the deployed app look like a wireframe.
  *
  * Usage:
  *   npm run seed                   # add seed data to the most recent org
  *   npm run seed -- --clear        # soft-delete existing deals first
  *   npm run seed -- --org=<id>     # target a specific org by id
  *
- * The script uses the service-role key (read from .env.local), so it bypasses
- * RLS — please don't run this against production.
+ * Uses the service-role key (read from .env.local), so it bypasses RLS —
+ * please don't run this against production.
  */
 
 import { createClient } from "@supabase/supabase-js";
 
+type Stage = "lead" | "qualified" | "due_diligence" | "negotiating" | "portfolio" | "passed";
+type Priority = "high" | "medium" | "low";
+type SourceType =
+  | "inbound_email"
+  | "cold_outreach"
+  | "conference"
+  | "network"
+  | "referral"
+  | "partner"
+  | "other";
+type NdaStatus = "not_required" | "pending" | "signed";
+type ContactRole = "founder" | "ceo" | "cto" | "management" | "advisor" | "investor" | "other";
+
+interface SeedContact {
+  name: string;
+  email?: string | null;
+  title?: string | null;
+  linkedinUrl?: string | null;
+  role?: ContactRole | null;
+}
+
 interface SeedDeal {
   name: string;
   description: string;
-  stage: "lead" | "qualified" | "due_diligence" | "negotiating" | "portfolio" | "passed";
+  stage: Stage;
   country: string | null;
   website: string | null;
   tags: string[];
   daysAgo: number;
+  priority?: Priority;
+  sector?: string;
+  round?: string;
+  dealSizeUsd?: number;
+  ndaStatus?: NdaStatus;
+  sourceType?: SourceType;
+  sourceNotes?: string;
+  contacts?: SeedContact[];
   comments?: SeedComment[];
 }
 
@@ -41,6 +70,16 @@ const DEALS: SeedDeal[] = [
     website: "https://solstice.bio",
     tags: ["Biotech", "Therapeutics"],
     daysAgo: 0,
+    priority: "medium",
+    sector: "Biotech",
+    round: "Seed",
+    dealSizeUsd: 4_000_000,
+    ndaStatus: "not_required",
+    sourceType: "inbound_email",
+    contacts: [
+      { name: "Alyssa Chen", title: "Co-founder & CEO", role: "ceo", email: "alyssa@solstice.bio" },
+      { name: "David Park", title: "Co-founder & CSO", role: "cto", email: "david@solstice.bio" },
+    ],
     comments: [aiAssessment("solstice")],
   },
   {
@@ -51,6 +90,16 @@ const DEALS: SeedDeal[] = [
     website: "https://nodal.ai",
     tags: ["AI/ML", "Infrastructure"],
     daysAgo: 0,
+    priority: "high",
+    sector: "Devtools",
+    round: "Series A",
+    dealSizeUsd: 12_000_000,
+    ndaStatus: "pending",
+    sourceType: "network",
+    sourceNotes: "Intro from Lisa @ Index Ventures.",
+    contacts: [
+      { name: "Marco Reinhardt", title: "Founder & CEO", role: "founder", email: "marco@nodal.ai" },
+    ],
     comments: [aiAssessment("nodal")],
   },
   {
@@ -61,6 +110,15 @@ const DEALS: SeedDeal[] = [
     website: null,
     tags: ["MedTech", "Hardware"],
     daysAgo: 1,
+    priority: "low",
+    sector: "MedTech",
+    round: "Seed",
+    dealSizeUsd: 6_000_000,
+    sourceType: "conference",
+    sourceNotes: "Met at MedTech Forum London.",
+    contacts: [
+      { name: "Sophia Aldridge", title: "CEO", role: "ceo", email: "sophia@halo-rb.co.uk" },
+    ],
     comments: [aiAssessment("halo")],
   },
   {
@@ -72,6 +130,15 @@ const DEALS: SeedDeal[] = [
     website: "https://verde.earth",
     tags: ["Climate", "AgTech"],
     daysAgo: 2,
+    priority: "medium",
+    sector: "Climate",
+    round: "Seed",
+    dealSizeUsd: 5_000_000,
+    sourceType: "cold_outreach",
+    contacts: [
+      { name: "Eva van Rijn", title: "Co-founder & CEO", role: "ceo", email: "eva@verde.earth" },
+      { name: "Tom Beckers", title: "Co-founder & CTO", role: "cto" },
+    ],
     comments: [aiAssessment("verde")],
   },
   {
@@ -82,6 +149,12 @@ const DEALS: SeedDeal[] = [
     website: null,
     tags: ["Marketplace", "Sustainability"],
     daysAgo: 3,
+    priority: "low",
+    sector: "Marketplace",
+    round: "Seed",
+    dealSizeUsd: 3_000_000,
+    sourceType: "inbound_email",
+    contacts: [{ name: "Luca Moreau", role: "founder" }],
     comments: [aiAssessment("threadcraft")],
   },
   {
@@ -92,10 +165,27 @@ const DEALS: SeedDeal[] = [
     website: "https://cypher.health",
     tags: ["Health", "Privacy"],
     daysAgo: 4,
+    priority: "high",
+    sector: "Health",
+    round: "Series A",
+    dealSizeUsd: 14_000_000,
+    ndaStatus: "signed",
+    sourceType: "partner",
+    sourceNotes: "Sourced via Mass General Brigham partnership.",
+    contacts: [
+      {
+        name: "Maya Iyer",
+        title: "CEO & Co-founder",
+        role: "ceo",
+        email: "maya@cypher.health",
+        linkedinUrl: "https://linkedin.com/in/mayaiyer",
+      },
+      { name: "Dan Ostrowski", title: "CTO", role: "cto", email: "dan@cypher.health" },
+    ],
     comments: [
       aiAssessment("cypher"),
       userComment(
-        "Spoke with the CEO Tuesday — clinical pilot at Mass General is real, ~50k patients enrolled. Worth a follow-up call with their CTO.",
+        "Spoke with Maya Tuesday — clinical pilot at Mass General is real, ~50k patients enrolled. Worth a follow-up call with their CTO.",
         2,
       ),
     ],
@@ -108,10 +198,19 @@ const DEALS: SeedDeal[] = [
     website: "https://onyx.dev",
     tags: ["Devtools", "Observability"],
     daysAgo: 7,
+    priority: "medium",
+    sector: "Devtools",
+    round: "Seed",
+    dealSizeUsd: 5_500_000,
+    ndaStatus: "not_required",
+    sourceType: "network",
+    contacts: [
+      { name: "James Whitfield", title: "Founder", role: "founder", email: "james@onyx.dev" },
+    ],
     comments: [
       aiAssessment("onyx"),
       userComment(
-        "Decent traction but the OSS-to-paid conversion story is shaky. Thinking holding for two more quarters.",
+        "Decent traction but the OSS-to-paid conversion story is shaky. Holding for two more quarters.",
         3,
       ),
     ],
@@ -124,6 +223,14 @@ const DEALS: SeedDeal[] = [
     website: null,
     tags: ["Fintech", "B2B"],
     daysAgo: 10,
+    priority: "high",
+    sector: "Fintech",
+    round: "Series A",
+    dealSizeUsd: 18_000_000,
+    ndaStatus: "signed",
+    sourceType: "referral",
+    sourceNotes: "Referred by Trumpf machinery exec we know.",
+    contacts: [{ name: "Felix Zürcher", title: "CEO", role: "ceo", email: "felix@ferrum.cap" }],
     comments: [aiAssessment("ferrum")],
   },
   {
@@ -134,10 +241,26 @@ const DEALS: SeedDeal[] = [
     website: "https://atriummaterials.com",
     tags: ["Materials", "Sustainability"],
     daysAgo: 14,
+    priority: "medium",
+    sector: "Materials",
+    round: "Series A",
+    dealSizeUsd: 9_000_000,
+    ndaStatus: "signed",
+    sourceType: "conference",
+    sourceNotes: "Met founders at Future Fabrics Berlin.",
+    contacts: [
+      {
+        name: "Hannah Adler",
+        title: "Co-founder & CEO",
+        role: "ceo",
+        email: "hannah@atriummaterials.com",
+      },
+      { name: "Klaus Bergmann", title: "Co-founder & Head of Science", role: "founder" },
+    ],
     comments: [
       aiAssessment("atrium"),
       userComment(
-        "Met the founders in Berlin. Material samples genuinely impressive. Need to verify the unit-economics claims with an independent lab — taking a deeper look at COGS this week.",
+        "Met the founders in Berlin. Material samples genuinely impressive. Need to verify the unit-economics claims with an independent lab.",
         6,
       ),
       userComment(
@@ -154,6 +277,16 @@ const DEALS: SeedDeal[] = [
     website: "https://lumendx.com",
     tags: ["Diagnostics", "Oncology"],
     daysAgo: 18,
+    priority: "high",
+    sector: "Diagnostics",
+    round: "Series B",
+    dealSizeUsd: 25_000_000,
+    ndaStatus: "signed",
+    sourceType: "network",
+    contacts: [
+      { name: "Robert Mendes", title: "CEO", role: "ceo", email: "rmendes@lumendx.com" },
+      { name: "Dr. Anita Patel", title: "Chief Medical Officer", role: "management" },
+    ],
     comments: [
       aiAssessment("lumen"),
       userComment(
@@ -170,6 +303,22 @@ const DEALS: SeedDeal[] = [
     website: "https://pivot.bio",
     tags: ["AI/ML", "Pharma"],
     daysAgo: 22,
+    priority: "high",
+    sector: "Pharma",
+    round: "Series A",
+    dealSizeUsd: 15_000_000,
+    ndaStatus: "signed",
+    sourceType: "partner",
+    sourceNotes: "Co-investing with Genentech.",
+    contacts: [
+      {
+        name: "Dr. Priya Raghavan",
+        title: "Co-founder & CEO",
+        role: "ceo",
+        email: "priya@pivot.bio",
+      },
+      { name: "Mark Holzmann", title: "Co-founder & CTO (ex-Schrödinger)", role: "cto" },
+    ],
     comments: [
       aiAssessment("pivot"),
       userComment(
@@ -186,6 +335,13 @@ const DEALS: SeedDeal[] = [
     website: "https://cobalt.net",
     tags: ["Security", "Networking"],
     daysAgo: 90,
+    priority: "medium",
+    sector: "Security",
+    round: "Series A",
+    dealSizeUsd: 11_000_000,
+    ndaStatus: "signed",
+    sourceType: "inbound_email",
+    contacts: [{ name: "Nils Oberhauser", title: "CEO", role: "ceo", email: "nils@cobalt.net" }],
     comments: [
       userComment(
         "Q3 board meeting. Revenue ahead of plan, key hire on the security team closing this week.",
@@ -201,6 +357,15 @@ const DEALS: SeedDeal[] = [
     website: "https://spectrum.vision",
     tags: ["AR/VR", "Manufacturing"],
     daysAgo: 180,
+    priority: "low",
+    sector: "Manufacturing",
+    round: "Series A",
+    dealSizeUsd: 8_500_000,
+    ndaStatus: "signed",
+    sourceType: "conference",
+    contacts: [
+      { name: "Sabine Wagner", title: "CEO", role: "ceo", email: "sabine@spectrum.vision" },
+    ],
     comments: [
       userComment(
         "Bridge round closed at the term sheet we negotiated. Bosch deal expanded to two more plants.",
@@ -216,6 +381,12 @@ const DEALS: SeedDeal[] = [
     website: null,
     tags: ["Logistics"],
     daysAgo: 21,
+    priority: "low",
+    sector: "Logistics",
+    round: "Seed",
+    dealSizeUsd: 3_500_000,
+    sourceType: "cold_outreach",
+    contacts: [{ name: "Camille Perrot", title: "CEO", role: "ceo" }],
     comments: [
       aiAssessment("apex"),
       userComment(
@@ -232,6 +403,12 @@ const DEALS: SeedDeal[] = [
     website: null,
     tags: ["Insurance", "AgTech"],
     daysAgo: 35,
+    priority: "low",
+    sector: "Fintech",
+    round: "Seed",
+    dealSizeUsd: 4_000_000,
+    sourceType: "referral",
+    contacts: [{ name: "James Mwangi", title: "Founder", role: "founder" }],
     comments: [
       aiAssessment("beacon"),
       userComment(
@@ -269,11 +446,7 @@ const ASSESSMENTS: Record<string, string> = {
 };
 
 function aiAssessment(key: string): SeedComment {
-  return {
-    authorType: "ai",
-    body: ASSESSMENTS[key] ?? "Assessment placeholder.",
-    daysAgo: 0,
-  };
+  return { authorType: "ai", body: ASSESSMENTS[key] ?? "Assessment placeholder.", daysAgo: 0 };
 }
 
 function userComment(body: string, daysAgo: number): SeedComment {
@@ -298,7 +471,6 @@ async function main() {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // 1. Find the target org.
   let orgId = orgArg;
   if (!orgId) {
     const { data: orgs, error } = await supabase
@@ -317,7 +489,6 @@ async function main() {
     console.log(`Targeting org: ${orgId}`);
   }
 
-  // 2. Find the first member to assign as owner.
   const { data: members } = await supabase
     .from("org_members")
     .select("user_id")
@@ -325,7 +496,6 @@ async function main() {
     .limit(1);
   const ownerId = members?.[0]?.user_id ?? null;
 
-  // 3. Optional clear.
   if (shouldClear) {
     console.log("Soft-deleting existing deals…");
     const { error } = await supabase
@@ -336,7 +506,6 @@ async function main() {
     if (error) console.warn("Clear failed:", error.message);
   }
 
-  // 4. Build a tag map (find-or-create).
   const allTagNames = Array.from(new Set(DEALS.flatMap((d) => d.tags))).map((t) => t.toLowerCase());
   const tagMap = new Map<string, string>();
 
@@ -363,7 +532,6 @@ async function main() {
     if (inserted) tagMap.set(tagName, inserted.id);
   }
 
-  // 5. Insert deals.
   console.log(`Inserting ${DEALS.length} deals…`);
   for (const seed of DEALS) {
     const createdAt = daysAgoIso(seed.daysAgo);
@@ -378,6 +546,13 @@ async function main() {
         stage: seed.stage,
         status: "active",
         owner_id: ownerId,
+        priority: seed.priority ?? null,
+        sector: seed.sector ?? null,
+        round: seed.round ?? null,
+        deal_size_usd: seed.dealSizeUsd ?? null,
+        nda_status: seed.ndaStatus ?? null,
+        source_type: seed.sourceType ?? null,
+        source_notes: seed.sourceNotes ?? null,
         created_at: createdAt,
         last_activity_at: createdAt,
       })
@@ -388,7 +563,6 @@ async function main() {
       continue;
     }
 
-    // Tags
     for (const tagName of seed.tags) {
       const tagId = tagMap.get(tagName.toLowerCase());
       if (tagId) {
@@ -396,7 +570,18 @@ async function main() {
       }
     }
 
-    // Comments
+    for (const c of seed.contacts ?? []) {
+      await supabase.from("contacts").insert({
+        org_id: orgId,
+        deal_id: deal.id,
+        name: c.name,
+        email: c.email ?? null,
+        title: c.title ?? null,
+        linkedin_url: c.linkedinUrl ?? null,
+        role: c.role ?? null,
+      });
+    }
+
     let mostRecent = createdAt;
     for (const c of seed.comments ?? []) {
       const at = daysAgoIso(c.daysAgo);
@@ -410,7 +595,6 @@ async function main() {
       });
     }
 
-    // Bump last_activity to the most recent comment.
     if (mostRecent !== createdAt) {
       await supabase.from("deals").update({ last_activity_at: mostRecent }).eq("id", deal.id);
     }
@@ -424,7 +608,6 @@ async function main() {
 function daysAgoIso(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() - days);
-  // Add some hours of jitter so created_at values aren't all identical.
   d.setHours(d.getHours() - Math.floor(Math.random() * 12));
   return d.toISOString();
 }

@@ -5,10 +5,12 @@ import { ArrowLeft } from "lucide-react";
 import { getCurrentMembership } from "@/lib/data/membership";
 import { createClient } from "@/lib/supabase/server";
 import { type Stage } from "@/lib/constants/stages";
+import { type ContactRole } from "@/lib/constants/deal-fields";
 
+import { CommentsSection } from "./comments-section";
+import { ContactsSection } from "./contacts-section";
 import { DealHeader } from "./deal-header";
 import { DealSidebar } from "./deal-sidebar";
-import { CommentsSection } from "./comments-section";
 
 interface DealRow {
   id: string;
@@ -20,6 +22,13 @@ interface DealRow {
   stage: Stage;
   status: string;
   owner_id: string | null;
+  priority: string | null;
+  sector: string | null;
+  round: string | null;
+  deal_size_usd: number | null;
+  nda_status: string | null;
+  source_type: string | null;
+  source_notes: string | null;
   created_at: string;
   last_activity_at: string;
 }
@@ -47,6 +56,15 @@ interface TagRow {
   name: string;
 }
 
+interface ContactRow {
+  id: string;
+  name: string;
+  email: string | null;
+  title: string | null;
+  linkedin_url: string | null;
+  role: string | null;
+}
+
 export default async function DealDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const membership = await getCurrentMembership();
@@ -57,7 +75,7 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
   const { data: deal } = await supabase
     .from("deals")
     .select(
-      "id, org_id, name, description, website, country, stage, status, owner_id, created_at, last_activity_at",
+      "id, org_id, name, description, website, country, stage, status, owner_id, priority, sector, round, deal_size_usd, nda_status, source_type, source_notes, created_at, last_activity_at",
     )
     .eq("id", id)
     .is("deleted_at", null)
@@ -67,28 +85,42 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
     notFound();
   }
 
-  const [{ data: rawComments }, { data: rawFiles }, { data: rawTagLinks }, { data: rawMembers }] =
-    await Promise.all([
-      supabase
-        .from("comments")
-        .select("id, author_type, author_id, body_md, created_at")
-        .eq("deal_id", id)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("files")
-        .select("id, filename, storage_path, size_bytes, mime_type, uploaded_by, created_at")
-        .eq("deal_id", id)
-        .order("created_at", { ascending: false }),
-      supabase.from("deal_tags").select("tag_id, tags!inner(id, name)").eq("deal_id", id),
-      supabase.rpc("list_org_members", { p_org_id: membership.org.id }),
-    ]);
+  const [
+    { data: rawComments },
+    { data: rawFiles },
+    { data: rawTagLinks },
+    { data: rawContacts },
+    { data: rawMembers },
+  ] = await Promise.all([
+    supabase
+      .from("comments")
+      .select("id, author_type, author_id, body_md, created_at")
+      .eq("deal_id", id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("files")
+      .select("id, filename, storage_path, size_bytes, mime_type, uploaded_by, created_at")
+      .eq("deal_id", id)
+      .order("created_at", { ascending: false }),
+    supabase.from("deal_tags").select("tag_id, tags!inner(id, name)").eq("deal_id", id),
+    supabase
+      .from("contacts")
+      .select("id, name, email, title, linkedin_url, role")
+      .eq("deal_id", id)
+      .order("created_at", { ascending: true }),
+    supabase.rpc("list_org_members", { p_org_id: membership.org.id }),
+  ]);
 
   const comments = (rawComments ?? []) as CommentRow[];
   const files = (rawFiles ?? []) as FileRow[];
   const tags = ((rawTagLinks ?? []) as Array<{ tag_id: string; tags: TagRow | TagRow[] }>).map(
     (row) => (Array.isArray(row.tags) ? row.tags[0] : row.tags),
   );
+  const contacts = ((rawContacts ?? []) as ContactRow[]).map((c) => ({
+    ...c,
+    role: c.role as ContactRole | null,
+  }));
 
   const memberRows = (rawMembers ?? []) as Array<{
     user_id: string;
@@ -107,6 +139,9 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
     displayName: m.display_name,
   }));
 
+  const owner = deal.owner_id ? userLookup[deal.owner_id] : null;
+  const originatorName = owner ? (owner.displayName ?? owner.email) : null;
+
   return (
     <div className="container mx-auto max-w-6xl px-8 py-10">
       <Link
@@ -123,6 +158,7 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
         description={deal.description}
         stage={deal.stage}
         ownerId={deal.owner_id}
+        priority={deal.priority}
         orgUsers={orgUsers}
       />
 
@@ -135,12 +171,22 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
             website: deal.website,
             country: deal.country,
             createdAt: deal.created_at,
+            sector: deal.sector,
+            round: deal.round,
+            dealSizeUsd: deal.deal_size_usd,
+            ndaStatus: deal.nda_status,
+            sourceType: deal.source_type,
+            sourceNotes: deal.source_notes,
           }}
           files={files}
           tags={tags}
+          originatorName={originatorName}
         />
 
-        <CommentsSection dealId={deal.id} comments={comments} userLookup={userLookup} />
+        <div className="space-y-12">
+          <ContactsSection dealId={deal.id} contacts={contacts} />
+          <CommentsSection dealId={deal.id} comments={comments} userLookup={userLookup} />
+        </div>
       </div>
     </div>
   );
