@@ -7,6 +7,13 @@ import { updateDealSupportingInfo } from "@/lib/actions/deals";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { NDA_STATUSES } from "@/lib/constants/deal-fields";
 
 interface Props {
@@ -17,16 +24,17 @@ interface Props {
   ndaStatus: string | null;
 }
 
-const SELECT_CLASS =
-  "border-input focus-visible:ring-ring h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-sm focus-visible:ring-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
+const NONE = "__none__";
 
 export function SupportingInfoCard({ dealId, sector, round, dealSizeUsd, ndaStatus }: Props) {
   const [editing, setEditing] = useState(false);
+  const [ndaValue, setNdaValue] = useState<string>(ndaStatus ?? NONE);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   function handleSubmit(formData: FormData) {
     formData.set("deal_id", dealId);
+    formData.set("nda_status", ndaValue === NONE ? "" : ndaValue);
     startTransition(async () => {
       setError(null);
       const result = await updateDealSupportingInfo(formData);
@@ -40,11 +48,9 @@ export function SupportingInfoCard({ dealId, sector, round, dealSizeUsd, ndaStat
   if (editing) {
     return (
       <form action={handleSubmit} className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Edit supporting info
-          </h2>
-        </div>
+        <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+          Edit supporting info
+        </h2>
         <FieldGroup label="Sector">
           <Input
             name="sector"
@@ -73,19 +79,19 @@ export function SupportingInfoCard({ dealId, sector, round, dealSizeUsd, ndaStat
           />
         </FieldGroup>
         <FieldGroup label="NDA">
-          <select
-            name="nda_status"
-            defaultValue={ndaStatus ?? ""}
-            disabled={isPending}
-            className={SELECT_CLASS}
-          >
-            <option value="">—</option>
-            {NDA_STATUSES.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+          <Select value={ndaValue} onValueChange={setNdaValue} disabled={isPending}>
+            <SelectTrigger>
+              <SelectValue placeholder="—" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>—</SelectItem>
+              {NDA_STATUSES.map((s) => (
+                <SelectItem key={s.value} value={s.value}>
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </FieldGroup>
         {error && <p className="text-destructive text-xs">{error}</p>}
         <div className="flex gap-2 pt-1">
@@ -96,7 +102,10 @@ export function SupportingInfoCard({ dealId, sector, round, dealSizeUsd, ndaStat
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setEditing(false)}
+            onClick={() => {
+              setEditing(false);
+              setNdaValue(ndaStatus ?? NONE);
+            }}
             disabled={isPending}
           >
             Cancel

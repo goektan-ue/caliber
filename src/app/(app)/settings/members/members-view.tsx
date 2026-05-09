@@ -7,6 +7,13 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface Member {
   id: string;
@@ -79,9 +86,11 @@ function InviteForm({ orgId }: { orgId: string }) {
   const [isPending, startTransition] = useTransition();
   const [status, setStatus] = useState<"idle" | "sent" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [role, setRole] = useState<string>("member");
 
   function handleSubmit(formData: FormData) {
     formData.set("org_id", orgId);
+    formData.set("role", role);
     startTransition(async () => {
       setStatus("idle");
       setError(null);
@@ -111,16 +120,15 @@ function InviteForm({ orgId }: { orgId: string }) {
         </div>
         <div className="space-y-1">
           <Label htmlFor="invite-role">Role</Label>
-          <select
-            id="invite-role"
-            name="role"
-            defaultValue="member"
-            disabled={isPending}
-            className="border-input focus-visible:ring-ring h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-sm focus-visible:ring-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="member">Member</option>
-            <option value="admin">Admin</option>
-          </select>
+          <Select value={role} onValueChange={setRole} disabled={isPending}>
+            <SelectTrigger id="invite-role">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="member">Member</SelectItem>
+              <SelectItem value="admin">Admin</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex items-end">
           <Button type="submit" disabled={isPending}>

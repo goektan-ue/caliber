@@ -7,6 +7,13 @@ import { updateDealSource } from "@/lib/actions/deals";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { SOURCE_LABEL, SOURCE_TYPES, type SourceType } from "@/lib/constants/deal-fields";
 
 interface Props {
@@ -16,16 +23,17 @@ interface Props {
   originatorName: string | null;
 }
 
-const SELECT_CLASS =
-  "border-input focus-visible:ring-ring h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-sm focus-visible:ring-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
+const NONE = "__none__";
 
 export function SourceCard({ dealId, sourceType, sourceNotes, originatorName }: Props) {
   const [editing, setEditing] = useState(false);
+  const [sourceTypeValue, setSourceTypeValue] = useState<string>(sourceType ?? NONE);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   function handleSubmit(formData: FormData) {
     formData.set("deal_id", dealId);
+    formData.set("source_type", sourceTypeValue === NONE ? "" : sourceTypeValue);
     startTransition(async () => {
       setError(null);
       const result = await updateDealSource(formData);
@@ -42,19 +50,19 @@ export function SourceCard({ dealId, sourceType, sourceNotes, originatorName }: 
         </h2>
         <div className="space-y-1">
           <Label className="text-xs">Source type</Label>
-          <select
-            name="source_type"
-            defaultValue={sourceType ?? ""}
-            disabled={isPending}
-            className={SELECT_CLASS}
-          >
-            <option value="">—</option>
-            {SOURCE_TYPES.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+          <Select value={sourceTypeValue} onValueChange={setSourceTypeValue} disabled={isPending}>
+            <SelectTrigger>
+              <SelectValue placeholder="—" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>—</SelectItem>
+              {SOURCE_TYPES.map((s) => (
+                <SelectItem key={s.value} value={s.value}>
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Source notes</Label>
@@ -62,7 +70,7 @@ export function SourceCard({ dealId, sourceType, sourceNotes, originatorName }: 
             name="source_notes"
             rows={3}
             defaultValue={sourceNotes ?? ""}
-            placeholder="How did this deal come in? (e.g., met founder at Bio€quity 2026)"
+            placeholder="How did this deal come in? (e.g. met founder at Bio€quity 2026)"
             disabled={isPending}
           />
         </div>
@@ -75,7 +83,10 @@ export function SourceCard({ dealId, sourceType, sourceNotes, originatorName }: 
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setEditing(false)}
+            onClick={() => {
+              setEditing(false);
+              setSourceTypeValue(sourceType ?? NONE);
+            }}
             disabled={isPending}
           >
             Cancel

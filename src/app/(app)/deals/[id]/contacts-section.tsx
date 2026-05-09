@@ -8,10 +8,16 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { CONTACT_ROLES, CONTACT_ROLE_LABEL, type ContactRole } from "@/lib/constants/deal-fields";
 
-const SELECT_CLASS =
-  "border-input focus-visible:ring-ring h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-sm focus-visible:ring-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
+const NO_ROLE = "__none__";
 
 interface Contact {
   id: string;
@@ -158,10 +164,12 @@ function ContactForm({
 }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [role, setRole] = useState<string>(contact?.role ?? NO_ROLE);
 
   function handleSubmit(formData: FormData) {
     formData.set("deal_id", dealId);
     if (contact) formData.set("contact_id", contact.id);
+    formData.set("role", role === NO_ROLE ? "" : role);
     startTransition(async () => {
       setError(null);
       const result = contact ? await updateContact(formData) : await addContact(formData);
@@ -202,20 +210,19 @@ function ContactForm({
           <Label htmlFor="contact-role" className="text-xs">
             Role
           </Label>
-          <select
-            id="contact-role"
-            name="role"
-            defaultValue={contact?.role ?? ""}
-            disabled={isPending}
-            className={SELECT_CLASS}
-          >
-            <option value="">—</option>
-            {CONTACT_ROLES.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+          <Select value={role} onValueChange={setRole} disabled={isPending}>
+            <SelectTrigger id="contact-role">
+              <SelectValue placeholder="—" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_ROLE}>—</SelectItem>
+              {CONTACT_ROLES.map((r) => (
+                <SelectItem key={r.value} value={r.value}>
+                  {r.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor="contact-title" className="text-xs">

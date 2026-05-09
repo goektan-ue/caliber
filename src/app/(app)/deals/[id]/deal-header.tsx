@@ -5,6 +5,13 @@ import { useTransition } from "react";
 import { setDealOwner, updateDealPriority, updateDealStage } from "@/lib/actions/deals";
 import { STAGES, STAGE_LABEL, type Stage } from "@/lib/constants/stages";
 import { PRIORITIES } from "@/lib/constants/deal-fields";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface OrgUser {
   userId: string;
@@ -43,14 +50,14 @@ export function DealHeader({
   function handleOwnerChange(newOwner: string) {
     const fd = new FormData();
     fd.set("deal_id", dealId);
-    fd.set("owner_id", newOwner);
+    fd.set("owner_id", newOwner === "__unassigned__" ? "" : newOwner);
     startTransition(() => void setDealOwner(fd));
   }
 
   function handlePriorityChange(newPriority: string) {
     const fd = new FormData();
     fd.set("deal_id", dealId);
-    fd.set("priority", newPriority);
+    fd.set("priority", newPriority === "__none__" ? "" : newPriority);
     startTransition(() => void updateDealPriority(fd));
   }
 
@@ -60,60 +67,59 @@ export function DealHeader({
       {description && <p className="text-muted-foreground">{description}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
-        <SelectControl
+        <PillSelect
           label="Stage"
           value={stage}
-          options={STAGES.map((s) => ({ value: s.value, label: STAGE_LABEL[s.value] }))}
           onChange={handleStageChange}
+          options={STAGES.map((s) => ({ value: s.value, label: STAGE_LABEL[s.value] }))}
         />
-        <SelectControl
+        <PillSelect
           label="Owner"
-          value={ownerId ?? ""}
+          value={ownerId ?? "__unassigned__"}
+          onChange={handleOwnerChange}
           options={[
-            { value: "", label: "Unassigned" },
+            { value: "__unassigned__", label: "Unassigned" },
             ...orgUsers.map((u) => ({
               value: u.userId,
               label: u.displayName ?? u.email,
             })),
           ]}
-          onChange={handleOwnerChange}
         />
-        <SelectControl
+        <PillSelect
           label="Priority"
-          value={priority ?? ""}
-          options={[{ value: "", label: "—" }, ...PRIORITIES]}
+          value={priority ?? "__none__"}
           onChange={handlePriorityChange}
+          options={[{ value: "__none__", label: "—" }, ...PRIORITIES]}
         />
       </div>
     </div>
   );
 }
 
-function SelectControl({
+function PillSelect({
   label,
   value,
-  options,
   onChange,
+  options,
 }: {
   label: string;
   value: string;
-  options: ReadonlyArray<{ value: string; label: string }>;
   onChange: (v: string) => void;
+  options: ReadonlyArray<{ value: string; label: string }>;
 }) {
   return (
-    <label className="bg-card flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
-      <span className="text-muted-foreground text-xs tracking-wide uppercase">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="bg-transparent text-sm font-medium focus:outline-none"
-      >
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="bg-card h-9 w-auto gap-3">
+        <span className="text-muted-foreground text-xs tracking-wide uppercase">{label}</span>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
         {options.map((o) => (
-          <option key={o.value} value={o.value}>
+          <SelectItem key={o.value} value={o.value}>
             {o.label}
-          </option>
+          </SelectItem>
         ))}
-      </select>
-    </label>
+      </SelectContent>
+    </Select>
   );
 }
