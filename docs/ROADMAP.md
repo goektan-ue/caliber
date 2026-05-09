@@ -28,7 +28,7 @@ Caliber is built in seven phases. Each phase ends with a working, demonstrable a
 
 - Supabase project provisioned (manual step by the user)
 - Initial migration: `orgs`, `org_members`, `org_settings`, RLS helpers
-- Sign-up / sign-in / magic link
+- Sign-in via magic link (email + password as a follow-up before launch)
 - Org creation flow
 - Invitation flow (email-based, accept on signup)
 - Settings shell (empty tabs ready for later phases)
