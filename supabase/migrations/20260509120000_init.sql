@@ -7,44 +7,9 @@
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- Helpers
+-- Trigger function (no table dependencies)
 -- -----------------------------------------------------------------------------
 
--- Returns true if the current authenticated user belongs to the given org.
--- security definer so RLS on org_members doesn't recurse into itself.
-create or replace function public.is_org_member(target_org_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public, pg_temp
-as $$
-  select exists (
-    select 1
-    from public.org_members
-    where org_id = target_org_id
-      and user_id = auth.uid()
-  );
-$$;
-
--- Returns true if the current authenticated user is an admin of the given org.
-create or replace function public.is_org_admin(target_org_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public, pg_temp
-as $$
-  select exists (
-    select 1
-    from public.org_members
-    where org_id = target_org_id
-      and user_id = auth.uid()
-      and role = 'admin'
-  );
-$$;
-
--- Trigger function: bump updated_at on row update.
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
@@ -69,22 +34,9 @@ create table public.orgs (
   updated_at  timestamptz not null default now()
 );
 
-alter table public.orgs enable row level security;
-
-create policy "orgs are visible to members"
-  on public.orgs for select to authenticated
-  using (public.is_org_member(id));
-
-create policy "orgs are updatable by admins"
-  on public.orgs for update to authenticated
-  using (public.is_org_admin(id))
-  with check (public.is_org_admin(id));
-
 create trigger orgs_set_updated_at
   before update on public.orgs
   for each row execute function public.set_updated_at();
-
-grant select, update on public.orgs to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- org_members
@@ -103,19 +55,6 @@ create table public.org_members (
 create index org_members_user_id_idx on public.org_members (user_id);
 create index org_members_org_id_idx  on public.org_members (org_id);
 
-alter table public.org_members enable row level security;
-
-create policy "members are visible to fellow org members"
-  on public.org_members for select to authenticated
-  using (public.is_org_member(org_id));
-
-create policy "admins can manage members"
-  on public.org_members for all to authenticated
-  using (public.is_org_admin(org_id))
-  with check (public.is_org_admin(org_id));
-
-grant select, insert, update, delete on public.org_members to authenticated;
-
 -- -----------------------------------------------------------------------------
 -- org_settings
 -- -----------------------------------------------------------------------------
@@ -128,6 +67,73 @@ create table public.org_settings (
   updated_at                  timestamptz not null default now()
 );
 
+create trigger org_settings_set_updated_at
+  before update on public.org_settings
+  for each row execute function public.set_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- RLS helpers (defined after tables so SQL function bodies validate)
+--
+-- security definer so RLS on org_members doesn't recurse into itself.
+-- -----------------------------------------------------------------------------
+
+create or replace function public.is_org_member(target_org_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.org_members
+    where org_id = target_org_id
+      and user_id = auth.uid()
+  );
+$$;
+
+create or replace function public.is_org_admin(target_org_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.org_members
+    where org_id = target_org_id
+      and user_id = auth.uid()
+      and role = 'admin'
+  );
+$$;
+
+-- -----------------------------------------------------------------------------
+-- RLS policies
+-- -----------------------------------------------------------------------------
+
+alter table public.orgs enable row level security;
+
+create policy "orgs are visible to members"
+  on public.orgs for select to authenticated
+  using (public.is_org_member(id));
+
+create policy "orgs are updatable by admins"
+  on public.orgs for update to authenticated
+  using (public.is_org_admin(id))
+  with check (public.is_org_admin(id));
+
+alter table public.org_members enable row level security;
+
+create policy "members are visible to fellow org members"
+  on public.org_members for select to authenticated
+  using (public.is_org_member(org_id));
+
+create policy "admins can manage members"
+  on public.org_members for all to authenticated
+  using (public.is_org_admin(org_id))
+  with check (public.is_org_admin(org_id));
+
 alter table public.org_settings enable row level security;
 
 create policy "settings are visible to org members"
@@ -139,18 +145,22 @@ create policy "settings are manageable by admins"
   using (public.is_org_admin(org_id))
   with check (public.is_org_admin(org_id));
 
-create trigger org_settings_set_updated_at
-  before update on public.org_settings
-  for each row execute function public.set_updated_at();
+-- -----------------------------------------------------------------------------
+-- Grants
+-- The "Automatically expose new tables" toggle may be off; grant explicitly.
+-- RLS still gates the actual rows visible to each user.
+-- -----------------------------------------------------------------------------
 
+grant select, update on public.orgs to authenticated;
+grant select, insert, update, delete on public.org_members to authenticated;
 grant select, insert, update, delete on public.org_settings to authenticated;
 
 -- -----------------------------------------------------------------------------
--- create_org_with_owner
+-- create_org_with_owner: atomic onboarding
 --
--- Atomic onboarding: create org, add caller as admin, init settings row.
--- security definer so the caller can bootstrap an org before being a member
--- (chicken-and-egg with the RLS policies above).
+-- security definer so the caller can bootstrap an org before being a member.
+-- Without this, the "members can manage members" policy would block the
+-- caller from inserting their own first row.
 -- -----------------------------------------------------------------------------
 
 create or replace function public.create_org_with_owner(
