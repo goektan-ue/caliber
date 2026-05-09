@@ -23,18 +23,16 @@ export async function GET(request: Request) {
   }
 
   // If this callback was triggered by an invitation email, redeem the token
-  // server-side before deciding where to send the user.
+  // server-side and route the user through /welcome to set a password before
+  // they can sign in normally next time.
   if (invite) {
     const { error: rpcError } = await supabase.rpc("accept_invite", { p_token: invite });
     if (rpcError) {
-      // Token invalid / expired / wrong email — drop the user on the dashboard
-      // anyway. The (app) layout will redirect to /onboarding if they have no
-      // org, which is the right state for a "logged in, no org" user.
       return NextResponse.redirect(
         new URL("/dashboard?invite_error=" + encodeURIComponent(rpcError.message), url.origin),
       );
     }
-    return NextResponse.redirect(new URL("/dashboard", url.origin));
+    return NextResponse.redirect(new URL("/welcome", url.origin));
   }
 
   return NextResponse.redirect(new URL(next, url.origin));
