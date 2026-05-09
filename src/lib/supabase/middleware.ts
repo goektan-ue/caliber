@@ -40,7 +40,10 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isPublic =
-    PUBLIC_PATHS.includes(path) || path.startsWith("/auth/") || path.startsWith("/_next");
+    PUBLIC_PATHS.includes(path) ||
+    path.startsWith("/auth/") ||
+    path.startsWith("/api/") ||
+    path.startsWith("/_next");
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
