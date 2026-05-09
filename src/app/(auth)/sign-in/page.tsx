@@ -35,52 +35,50 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="text-2xl">Sign in to Caliber</CardTitle>
-          <CardDescription>Enter your email and password.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form action={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="you@firm.com"
-                required
-                autoComplete="email"
-                disabled={isPending}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                required
-                autoComplete="current-password"
-                disabled={isPending}
-              />
-            </div>
-            {error && <p className="text-destructive text-sm">{error}</p>}
-            <Button type="submit" disabled={isPending} className="w-full">
-              {isPending ? "Signing in…" : "Sign in"}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="text-muted-foreground text-sm">
-          <span>
-            New here?{" "}
-            <Link href="/sign-up" className="text-foreground font-medium hover:underline">
-              Create an account
-            </Link>
-          </span>
-        </CardFooter>
-      </Card>
-    </div>
+    <Card className="w-full max-w-md">
+      <CardHeader>
+        <CardTitle className="text-2xl">Sign in to Caliber</CardTitle>
+        <CardDescription>Enter your email and password.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form action={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="email">Email</Label>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              placeholder="you@firm.com"
+              required
+              autoComplete="email"
+              disabled={isPending}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="password">Password</Label>
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              required
+              autoComplete="current-password"
+              disabled={isPending}
+            />
+          </div>
+          {error && <p className="text-destructive text-sm">{error}</p>}
+          <Button type="submit" disabled={isPending} className="w-full">
+            {isPending ? "Signing in…" : "Sign in"}
+          </Button>
+        </form>
+      </CardContent>
+      <CardFooter className="text-muted-foreground text-sm">
+        <span>
+          New here?{" "}
+          <Link href="/sign-up" className="text-foreground font-medium hover:underline">
+            Create an account
+          </Link>
+        </span>
+      </CardFooter>
+    </Card>
   );
 }
