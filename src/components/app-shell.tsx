@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Inbox, Settings, LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ChatWidget } from "@/components/chat-widget";
 import { signOut } from "@/lib/actions/auth";
 import type { CurrentMembership } from "@/lib/data/membership";
 
@@ -60,6 +61,8 @@ export function AppShell({ membership, children }: AppShellProps) {
       </aside>
 
       <main className="flex-1 overflow-auto">{children}</main>
+
+      <ChatWidget />
     </div>
   );
 }

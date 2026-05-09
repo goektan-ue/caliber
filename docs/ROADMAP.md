@@ -22,7 +22,7 @@ Caliber is built in seven phases. Each phase ends with a working, demonstrable a
 - Environment variable template
 - Landing page placeholder
 
-## Phase 2 — Auth & Multi-Tenant Foundation ← currently here
+## Phase 2 — Auth & Multi-Tenant Foundation ✓ done
 
 **Goal:** users can sign up, create an org, invite a colleague, and log in. Cross-org isolation enforced at the DB level.
 
@@ -34,7 +34,7 @@ Caliber is built in seven phases. Each phase ends with a working, demonstrable a
 - Settings shell (empty tabs ready for later phases)
 - Protected layout (redirect if no org)
 
-## Phase 3 — Deal Pipeline Core
+## Phase 3 — Deal Pipeline Core ✓ done
 
 **Goal:** create deals manually, move them through stages, comment, attach files. The "spreadsheet replacement" is real.
 
@@ -47,31 +47,35 @@ Caliber is built in seven phases. Each phase ends with a working, demonstrable a
 - Tags
 - Owner / team management
 
-## Phase 4 — Email Ingestion + AI Assessment
+## Phase 4 — Email Ingestion + AI Assessment ✓ code complete · awaits external setup
 
 **Goal:** the magic moment. Forward an email, watch the deal appear with an assessment.
 
-- Decision: Cloudflare Email Workers vs. Postmark Inbound (per SPEC §7)
-- Inbound email webhook
-- Org-routing via unique inbound address
-- Email parser (subject, body, attachments)
-- PDF text extraction
-- Inngest setup for background jobs
-- BYOK Anthropic key (encrypted in Supabase Vault)
-- Two-paragraph assessment prompt + few-shot
-- Comment posting with `[AI]` label
-- `mail_items`, `ai_runs`, `inbound_addresses` schema
+- ✓ Inbound email webhook at `/api/email/inbound` (Postmark format)
+- ✓ Org-routing via unique inbound address (auto-provisioned per org)
+- ✓ Email parser (subject, body, attachments, sender)
+- ✓ PDF passed directly to Claude as document content (no separate parser)
+- ✓ Background AI assessment via `after()` so the webhook responds in <1s
+- ✓ BYOK Anthropic key (`/settings/ai`)
+- ✓ Two-paragraph assessment prompt with org thesis as system context
+- ✓ Comment posting with `[AI]` label and `ai_runs` audit
+- ✓ `mail_items`, `ai_runs`, `inbound_addresses`, `contacts` schema
 
-## Phase 5 — AI Chatbot + Onboarding
+**Awaits:** a Postmark inbound (or Cloudflare Email Workers) account, the
+`INBOUND_WEBHOOK_SECRET` env var, and the inbound address mapped to the
+deployed `/api/email/inbound?secret=…` URL.
+
+## Phase 5 — AI Chatbot + Onboarding ✓ partial · RAG follow-up
 
 **Goal:** ask questions across deal history; new users get a guided start.
 
-- Onboarding wizard (firm info, thesis, API key)
-- Chatbot widget (bottom corner)
-- pgvector embeddings on deal create / update
-- RAG retrieval pipeline
-- Streaming responses (Vercel AI SDK)
-- Citations linking back to source
+- ✓ Onboarding form (firm info, thesis); API key in settings
+- ✓ Chatbot widget bottom-right of every authenticated page
+- ✓ Streaming responses straight from the Anthropic SDK
+- ✓ pgvector + `embeddings` table provisioned (V1 chat doesn't query it)
+- ⏳ Embedding generation on deal create/update — follow-up
+- ⏳ Vector retrieval replacing the deal-list-stuffing context — follow-up
+- ⏳ Citations linking back to source deals — follow-up
 
 ## Phase 6 — Reports, Tasks, Polish
 
