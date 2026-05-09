@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Mail, Sparkles, ShieldCheck, Inbox, Bot } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function Home() {
   return (
@@ -28,6 +29,7 @@ function SiteHeader() {
           Caliber
         </Link>
         <nav className="flex items-center gap-2">
+          <ThemeToggle />
           <Button variant="ghost" size="sm" asChild>
             <Link href="/sign-in">Sign in</Link>
           </Button>
