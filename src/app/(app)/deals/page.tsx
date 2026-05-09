@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Inbox, Plus } from "lucide-react";
 
 import { getCurrentMembership } from "@/lib/data/membership";
 import { createClient } from "@/lib/supabase/server";
@@ -118,55 +118,75 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
         {stageFilter && <input type="hidden" name="stage" value={stageFilter} />}
       </form>
 
-      <div className="mt-6 overflow-hidden rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40">
-            <tr className="text-muted-foreground text-left text-xs tracking-wider uppercase">
-              <th className="px-4 py-3 font-medium">Deal</th>
-              <th className="px-4 py-3 font-medium">Stage</th>
-              <th className="px-4 py-3 font-medium">Owner</th>
-              <th className="px-4 py-3 font-medium">Last activity</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {deals.map((deal) => {
-              const owner = deal.owner_id ? userLookup[deal.owner_id] : null;
-              return (
-                <tr key={deal.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3">
-                    <Link href={`/deals/${deal.id}`} className="hover:text-foreground font-medium">
-                      {deal.name}
-                    </Link>
-                    {deal.description && (
-                      <div className="text-muted-foreground line-clamp-1 text-xs">
-                        {deal.description}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge variant="muted">{STAGE_LABEL[deal.stage]}</Badge>
-                  </td>
-                  <td className="text-muted-foreground px-4 py-3 text-xs">
-                    {owner ? (owner.displayName ?? owner.email) : "—"}
-                  </td>
-                  <td className="text-muted-foreground px-4 py-3 text-xs">
-                    {relativeTime(deal.last_activity_at)}
-                  </td>
-                </tr>
-              );
-            })}
-            {deals.length === 0 && (
-              <tr>
-                <td colSpan={4} className="text-muted-foreground px-4 py-12 text-center text-sm">
-                  {query || stageFilter
-                    ? "No deals match this filter."
-                    : "No deals yet — create your first one."}
-                </td>
+      {deals.length > 0 ? (
+        <div className="mt-6 overflow-hidden rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40">
+              <tr className="text-muted-foreground text-left text-xs tracking-wider uppercase">
+                <th className="px-4 py-3 font-medium">Deal</th>
+                <th className="px-4 py-3 font-medium">Stage</th>
+                <th className="px-4 py-3 font-medium">Owner</th>
+                <th className="px-4 py-3 font-medium">Last activity</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y">
+              {deals.map((deal) => {
+                const owner = deal.owner_id ? userLookup[deal.owner_id] : null;
+                return (
+                  <tr key={deal.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/deals/${deal.id}`}
+                        className="hover:text-foreground font-medium"
+                      >
+                        {deal.name}
+                      </Link>
+                      {deal.description && (
+                        <div className="text-muted-foreground line-clamp-1 text-xs">
+                          {deal.description}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant="muted">{STAGE_LABEL[deal.stage]}</Badge>
+                    </td>
+                    <td className="text-muted-foreground px-4 py-3 text-xs">
+                      {owner ? (owner.displayName ?? owner.email) : "—"}
+                    </td>
+                    <td className="text-muted-foreground px-4 py-3 text-xs">
+                      {relativeTime(deal.last_activity_at)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="mt-6 flex flex-col items-center gap-4 rounded-lg border border-dashed py-16 text-center">
+          <div className="bg-secondary text-secondary-foreground flex size-12 items-center justify-center rounded-full">
+            <Inbox className="size-5" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold">
+              {query || stageFilter ? "No deals match this filter" : "No deals yet"}
+            </h3>
+            <p className="text-muted-foreground max-w-sm text-sm">
+              {query || stageFilter
+                ? "Try clearing the search or pick a different stage."
+                : "Forward a pitch to your inbound address, or add one manually."}
+            </p>
+          </div>
+          {!query && !stageFilter && (
+            <Button asChild size="sm">
+              <Link href="/deals/new">
+                <Plus className="size-4" />
+                New deal
+              </Link>
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

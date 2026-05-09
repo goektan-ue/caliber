@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MessageSquare, X, Send, Sparkles } from "lucide-react";
+import { Bot, X, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -90,7 +90,7 @@ export function ChatWidget() {
           className="bg-primary text-primary-foreground hover:bg-primary/90 fixed right-6 bottom-6 z-50 flex size-12 items-center justify-center rounded-full shadow-lg"
           aria-label="Open Caliber AI"
         >
-          <MessageSquare className="size-5" />
+          <Bot className="size-5" />
         </button>
       )}
 
@@ -98,7 +98,7 @@ export function ChatWidget() {
         <div className="bg-card fixed right-6 bottom-6 z-50 flex h-[560px] w-[400px] flex-col rounded-xl border shadow-2xl">
           <header className="flex items-center justify-between border-b px-4 py-3">
             <div className="flex items-center gap-2">
-              <Sparkles className="size-4" />
+              <Bot className="size-4" />
               <h3 className="text-sm font-semibold">Caliber AI</h3>
             </div>
             <button

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { createInvite, removeMember, revokeInvite } from "@/lib/actions/invites";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,7 +40,7 @@ export function MembersView({ orgId, currentUserId, isAdmin, members, invites }:
         <h2 className="text-lg font-semibold">Members</h2>
         <p className="text-muted-foreground text-sm">
           {isAdmin
-            ? "Invite teammates by email. They'll get a magic link to set up their account."
+            ? "Invite teammates by email. They'll get a link to set a password and join."
             : "People who can see and work on your firm's deals."}
         </p>
       </div>
@@ -129,7 +130,7 @@ function InviteForm({ orgId }: { orgId: string }) {
       </div>
       {error && <p className="text-destructive mt-3 text-sm">{error}</p>}
       {status === "sent" && (
-        <p className="mt-3 text-sm text-green-600">Invite sent. They have 14 days to accept.</p>
+        <p className="mt-3 text-sm text-emerald-600">Invite sent. They have 14 days to accept.</p>
       )}
     </form>
   );
@@ -156,13 +157,16 @@ function MemberRow({
   }
 
   return (
-    <div className="flex items-center justify-between px-4 py-3">
-      <div className="min-w-0">
-        <div className="truncate text-sm font-medium">
-          {member.displayName ?? member.email}
-          {isSelf && <span className="text-muted-foreground ml-2 text-xs">(you)</span>}
+    <div className="flex items-center justify-between gap-4 px-4 py-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <Avatar name={member.displayName} email={member.email} size="md" />
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium">
+            {member.displayName ?? member.email}
+            {isSelf && <span className="text-muted-foreground ml-2 text-xs">(you)</span>}
+          </div>
+          <div className="text-muted-foreground truncate text-xs">{member.email}</div>
         </div>
-        <div className="text-muted-foreground truncate text-xs">{member.email}</div>
       </div>
       <div className="flex items-center gap-3">
         <span className="text-muted-foreground text-xs capitalize">{member.role}</span>
@@ -199,11 +203,14 @@ function InviteRow({ invite, canRevoke }: { invite: Invite; canRevoke: boolean }
   );
 
   return (
-    <div className="flex items-center justify-between px-4 py-3">
-      <div className="min-w-0">
-        <div className="truncate text-sm font-medium">{invite.email}</div>
-        <div className="text-muted-foreground truncate text-xs">
-          Expires in {expiresIn} {expiresIn === 1 ? "day" : "days"}
+    <div className="flex items-center justify-between gap-4 px-4 py-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <Avatar name={null} email={invite.email} size="md" />
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium">{invite.email}</div>
+          <div className="text-muted-foreground truncate text-xs">
+            Expires in {expiresIn} {expiresIn === 1 ? "day" : "days"}
+          </div>
         </div>
       </div>
       <div className="flex items-center gap-3">

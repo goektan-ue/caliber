@@ -130,6 +130,8 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
         <DealSidebar
           deal={{
             id: deal.id,
+            name: deal.name,
+            description: deal.description,
             website: deal.website,
             country: deal.country,
             createdAt: deal.created_at,
