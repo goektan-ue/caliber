@@ -12,7 +12,7 @@ Built around three principles:
 
 ## Status
 
-Pre-MVP. Currently in Phase 0 (specification). See [docs/ROADMAP.md](docs/ROADMAP.md) for what's next.
+Pre-MVP. Phase 1 scaffold landed (Next.js + Tailwind + shadcn/ui + Supabase client). Auth and the deal pipeline come next — see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentation
 
@@ -26,4 +26,27 @@ Next.js · Supabase · Vercel · Anthropic · Cloudflare Email Workers (or Postm
 
 ## Quickstart
 
-Lands with the Phase 1 scaffold.
+```bash
+# Install dependencies
+npm install
+
+# Set up environment variables
+cp .env.example .env.local
+# Fill in NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY
+# from your Supabase project (Project Settings → API)
+
+# Start the dev server
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### Available scripts
+
+- `npm run dev` — start the dev server with Turbopack
+- `npm run build` — production build
+- `npm run start` — run the production build
+- `npm run lint` — ESLint check
+- `npm run typecheck` — TypeScript check, no emit
+- `npm run format` — Prettier write
+- `npm run format:check` — Prettier check only

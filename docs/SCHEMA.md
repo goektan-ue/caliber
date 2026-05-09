@@ -16,109 +16,109 @@ Postgres on Supabase. Multi-tenant via `org_id` on every table plus Row-Level Se
 
 The tenant.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| name | text | not null |
-| slug | text | unique, not null; used in inbound email address |
-| description | text | what the firm does — fed to AI as context |
-| thesis | text | investment thesis — fed to AI as context |
-| created_at, updated_at | timestamptz | |
+| column                 | type        | notes                                           |
+| ---------------------- | ----------- | ----------------------------------------------- |
+| id                     | uuid PK     |                                                 |
+| name                   | text        | not null                                        |
+| slug                   | text        | unique, not null; used in inbound email address |
+| description            | text        | what the firm does — fed to AI as context       |
+| thesis                 | text        | investment thesis — fed to AI as context        |
+| created_at, updated_at | timestamptz |                                                 |
 
 ### `org_members`
 
 Who is in which org and at what role.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| org_id | uuid | → `orgs.id` |
-| user_id | uuid | → `auth.users.id` |
-| role | text | check (`admin`, `member`) |
-| display_name | text | |
-| created_at | timestamptz | |
+| column       | type        | notes                     |
+| ------------ | ----------- | ------------------------- |
+| id           | uuid PK     |                           |
+| org_id       | uuid        | → `orgs.id`               |
+| user_id      | uuid        | → `auth.users.id`         |
+| role         | text        | check (`admin`, `member`) |
+| display_name | text        |                           |
+| created_at   | timestamptz |                           |
 
 Unique on (`org_id`, `user_id`).
 
 ### `org_settings`
 
-| column | type | notes |
-| --- | --- | --- |
-| org_id | uuid PK | → `orgs.id` |
-| anthropic_api_key_encrypted | text | stored via Supabase Vault |
-| assessment_language | text | default `'en'` |
-| created_at, updated_at | timestamptz | |
+| column                      | type        | notes                     |
+| --------------------------- | ----------- | ------------------------- |
+| org_id                      | uuid PK     | → `orgs.id`               |
+| anthropic_api_key_encrypted | text        | stored via Supabase Vault |
+| assessment_language         | text        | default `'en'`            |
+| created_at, updated_at      | timestamptz |                           |
 
 ### `inbound_addresses`
 
 Org-specific email addresses for ingestion.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| org_id | uuid | → `orgs.id` |
-| address | text | unique, not null (e.g., `apollo-h7gx9k@inbox.caliber.app`) |
-| is_active | boolean | default true |
-| created_at | timestamptz | |
+| column     | type        | notes                                                      |
+| ---------- | ----------- | ---------------------------------------------------------- |
+| id         | uuid PK     |                                                            |
+| org_id     | uuid        | → `orgs.id`                                                |
+| address    | text        | unique, not null (e.g., `apollo-h7gx9k@inbox.caliber.app`) |
+| is_active  | boolean     | default true                                               |
+| created_at | timestamptz |                                                            |
 
 ### `funds`
 
 Optional sub-categorization (Sevanta-style Fund 1, Fund 2, etc.).
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| org_id | uuid | → `orgs.id` |
-| name | text | not null |
-| created_at | timestamptz | |
+| column     | type        | notes       |
+| ---------- | ----------- | ----------- |
+| id         | uuid PK     |             |
+| org_id     | uuid        | → `orgs.id` |
+| name       | text        | not null    |
+| created_at | timestamptz |             |
 
 ### `deals`
 
 The atomic unit of everything.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| org_id | uuid | → `orgs.id` |
-| name | text | not null |
-| description | text | |
-| website | text | |
-| country | text | |
-| stage | text | check (`lead`, `qualified`, `due_diligence`, `negotiating`, `portfolio`, `passed`) |
-| status | text | check (`active`, `inactive`), default `'active'` |
-| owner_id | uuid | → `auth.users.id` |
-| fund_id | uuid | → `funds.id` null |
-| last_activity_at | timestamptz | default `now()` |
-| created_at, updated_at, deleted_at | timestamptz | |
+| column                             | type        | notes                                                                              |
+| ---------------------------------- | ----------- | ---------------------------------------------------------------------------------- |
+| id                                 | uuid PK     |                                                                                    |
+| org_id                             | uuid        | → `orgs.id`                                                                        |
+| name                               | text        | not null                                                                           |
+| description                        | text        |                                                                                    |
+| website                            | text        |                                                                                    |
+| country                            | text        |                                                                                    |
+| stage                              | text        | check (`lead`, `qualified`, `due_diligence`, `negotiating`, `portfolio`, `passed`) |
+| status                             | text        | check (`active`, `inactive`), default `'active'`                                   |
+| owner_id                           | uuid        | → `auth.users.id`                                                                  |
+| fund_id                            | uuid        | → `funds.id` null                                                                  |
+| last_activity_at                   | timestamptz | default `now()`                                                                    |
+| created_at, updated_at, deleted_at | timestamptz |                                                                                    |
 
 ### `deal_team`
 
 Multiple users on a deal.
 
-| column | type | notes |
-| --- | --- | --- |
-| deal_id | uuid | → `deals.id` |
-| user_id | uuid | → `auth.users.id` |
-| created_at | timestamptz | |
+| column     | type        | notes             |
+| ---------- | ----------- | ----------------- |
+| deal_id    | uuid        | → `deals.id`      |
+| user_id    | uuid        | → `auth.users.id` |
+| created_at | timestamptz |                   |
 
 PK on (`deal_id`, `user_id`).
 
 ### `tags`
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| org_id | uuid | → `orgs.id` |
-| name | text | not null |
+| column | type    | notes       |
+| ------ | ------- | ----------- |
+| id     | uuid PK |             |
+| org_id | uuid    | → `orgs.id` |
+| name   | text    | not null    |
 
 Unique on (`org_id`, `name`).
 
 ### `deal_tags`
 
-| column | type | notes |
-| --- | --- | --- |
+| column  | type | notes        |
+| ------- | ---- | ------------ |
 | deal_id | uuid | → `deals.id` |
-| tag_id | uuid | → `tags.id` |
+| tag_id  | uuid | → `tags.id`  |
 
 PK on (`deal_id`, `tag_id`).
 
@@ -126,110 +126,110 @@ PK on (`deal_id`, `tag_id`).
 
 Threaded discussion per deal.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| deal_id | uuid | → `deals.id` |
-| author_type | text | check (`user`, `ai`) |
-| author_id | uuid | → `auth.users.id`, null for ai |
-| body_md | text | not null, markdown |
-| created_at, deleted_at | timestamptz | |
+| column                 | type        | notes                          |
+| ---------------------- | ----------- | ------------------------------ |
+| id                     | uuid PK     |                                |
+| deal_id                | uuid        | → `deals.id`                   |
+| author_type            | text        | check (`user`, `ai`)           |
+| author_id              | uuid        | → `auth.users.id`, null for ai |
+| body_md                | text        | not null, markdown             |
+| created_at, deleted_at | timestamptz |                                |
 
 ### `files`
 
 Pitch decks and other artifacts.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| deal_id | uuid | → `deals.id` |
-| storage_path | text | not null, Supabase Storage path |
-| filename | text | not null |
-| mime_type | text | |
-| size_bytes | bigint | |
-| uploaded_by | uuid | → `auth.users.id`, null for system uploads |
-| extracted_text | text | text extracted from PDF/DOCX for RAG, optional |
-| created_at | timestamptz | |
+| column         | type        | notes                                          |
+| -------------- | ----------- | ---------------------------------------------- |
+| id             | uuid PK     |                                                |
+| deal_id        | uuid        | → `deals.id`                                   |
+| storage_path   | text        | not null, Supabase Storage path                |
+| filename       | text        | not null                                       |
+| mime_type      | text        |                                                |
+| size_bytes     | bigint      |                                                |
+| uploaded_by    | uuid        | → `auth.users.id`, null for system uploads     |
+| extracted_text | text        | text extracted from PDF/DOCX for RAG, optional |
+| created_at     | timestamptz |                                                |
 
 ### `mail_items`
 
 Original emails archived per deal.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| deal_id | uuid | → `deals.id` |
-| message_id | text | RFC 5322 Message-ID |
-| from_address | text | |
-| to_addresses | text[] | |
-| cc_addresses | text[] | |
-| subject | text | |
-| body_html | text | |
-| body_text | text | |
-| received_at | timestamptz | |
-| raw_storage_path | text | Supabase Storage; raw `.eml` backup |
-| created_at | timestamptz | |
+| column           | type        | notes                               |
+| ---------------- | ----------- | ----------------------------------- |
+| id               | uuid PK     |                                     |
+| deal_id          | uuid        | → `deals.id`                        |
+| message_id       | text        | RFC 5322 Message-ID                 |
+| from_address     | text        |                                     |
+| to_addresses     | text[]      |                                     |
+| cc_addresses     | text[]      |                                     |
+| subject          | text        |                                     |
+| body_html        | text        |                                     |
+| body_text        | text        |                                     |
+| received_at      | timestamptz |                                     |
+| raw_storage_path | text        | Supabase Storage; raw `.eml` backup |
+| created_at       | timestamptz |                                     |
 
 ### `contacts`
 
 People — only as deal-anchored, not standalone CRM.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| org_id | uuid | → `orgs.id` |
-| deal_id | uuid | → `deals.id` null (rare null cases like a founder appearing across multiple deals) |
-| name | text | |
-| email | text | |
-| linkedin_url | text | |
-| created_at | timestamptz | |
+| column       | type        | notes                                                                              |
+| ------------ | ----------- | ---------------------------------------------------------------------------------- |
+| id           | uuid PK     |                                                                                    |
+| org_id       | uuid        | → `orgs.id`                                                                        |
+| deal_id      | uuid        | → `deals.id` null (rare null cases like a founder appearing across multiple deals) |
+| name         | text        |                                                                                    |
+| email        | text        |                                                                                    |
+| linkedin_url | text        |                                                                                    |
+| created_at   | timestamptz |                                                                                    |
 
 ### `tasks`
 
 Lightweight to-dos.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| deal_id | uuid | → `deals.id` |
-| assigned_to | uuid | → `auth.users.id`, null |
-| title | text | not null |
-| description | text | |
-| due_date | timestamptz | |
-| completed_at | timestamptz | |
-| created_at | timestamptz | |
+| column       | type        | notes                   |
+| ------------ | ----------- | ----------------------- |
+| id           | uuid PK     |                         |
+| deal_id      | uuid        | → `deals.id`            |
+| assigned_to  | uuid        | → `auth.users.id`, null |
+| title        | text        | not null                |
+| description  | text        |                         |
+| due_date     | timestamptz |                         |
+| completed_at | timestamptz |                         |
+| created_at   | timestamptz |                         |
 
 ### `ai_runs`
 
 Audit and cost tracking for every AI call.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| org_id | uuid | → `orgs.id` |
-| deal_id | uuid | → `deals.id` null |
-| kind | text | check (`assessment`, `chatbot`, `tagging`, `embedding`) |
-| model | text | |
-| input_tokens | int | |
-| output_tokens | int | |
-| cost_estimate_usd | numeric(10, 6) | |
-| error | text | null |
-| created_at | timestamptz | |
+| column            | type           | notes                                                   |
+| ----------------- | -------------- | ------------------------------------------------------- |
+| id                | uuid PK        |                                                         |
+| org_id            | uuid           | → `orgs.id`                                             |
+| deal_id           | uuid           | → `deals.id` null                                       |
+| kind              | text           | check (`assessment`, `chatbot`, `tagging`, `embedding`) |
+| model             | text           |                                                         |
+| input_tokens      | int            |                                                         |
+| output_tokens     | int            |                                                         |
+| cost_estimate_usd | numeric(10, 6) |                                                         |
+| error             | text           | null                                                    |
+| created_at        | timestamptz    |                                                         |
 
 ### `embeddings`
 
 For pgvector-based RAG.
 
-| column | type | notes |
-| --- | --- | --- |
-| id | uuid PK | |
-| org_id | uuid | → `orgs.id` |
-| deal_id | uuid | → `deals.id` |
-| source_type | text | check (`deal`, `comment`, `mail`, `file`) |
-| source_id | uuid | |
-| content | text | |
-| embedding | vector(1536) | |
-| created_at | timestamptz | |
+| column      | type         | notes                                     |
+| ----------- | ------------ | ----------------------------------------- |
+| id          | uuid PK      |                                           |
+| org_id      | uuid         | → `orgs.id`                               |
+| deal_id     | uuid         | → `deals.id`                              |
+| source_type | text         | check (`deal`, `comment`, `mail`, `file`) |
+| source_id   | uuid         |                                           |
+| content     | text         |                                           |
+| embedding   | vector(1536) |                                           |
+| created_at  | timestamptz  |                                           |
 
 ## Row-Level Security
 

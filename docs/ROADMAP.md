@@ -2,27 +2,27 @@
 
 Caliber is built in seven phases. Each phase ends with a working, demonstrable artifact and a clear stop point — no half-finished features blocking the next phase.
 
-## Phase 0 — Specification & Conventions  ← currently here
+## Phase 0 — Specification & Conventions ✓ done
 
 **Goal:** lock down what we're building before writing application code.
 
-- Project documentation (SPEC, SCHEMA, ROADMAP, CLAUDE.md)
+- Project documentation (SPEC, SCHEMA, ROADMAP)
 - Repo conventions
 - `.gitignore` and base files
 
-## Phase 1 — Project Scaffolding
+## Phase 1 — Project Scaffolding ✓ done
 
 **Goal:** working Next.js app on localhost, no features yet.
 
-- `create-next-app` with TypeScript, Tailwind, App Router
-- shadcn/ui initialized
-- Folder structure (`/app`, `/components`, `/lib`, `/supabase`)
-- Supabase client wrapper (browser + server)
-- ESLint + Prettier
+- Next.js 16 with TypeScript, Tailwind 4, App Router, Turbopack
+- shadcn/ui (slate base, new-york style, CSS variables)
+- Folder structure (`src/app`, `src/components`, `src/lib`)
+- Supabase client wrappers (browser + server) via `@supabase/ssr`
+- ESLint + Prettier with Tailwind plugin
 - Environment variable template
 - Landing page placeholder
 
-## Phase 2 — Auth & Multi-Tenant Foundation
+## Phase 2 — Auth & Multi-Tenant Foundation ← currently here
 
 **Goal:** users can sign up, create an org, invite a colleague, and log in. Cross-org isolation enforced at the DB level.
 
