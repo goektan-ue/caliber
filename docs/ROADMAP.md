@@ -86,14 +86,14 @@ Caliber is built in seven phases. Each phase ends with a working, demonstrable a
 
 ## Phase 7 — Production Deploy
 
-**Goal:** live for Apollo, ready for second customer.
+**Goal:** live for the first design partner, ready for a second customer.
 
 - Vercel project + custom domain
 - Supabase production environment
 - Email forwarding live (DNS + provider config)
 - Monitoring (Vercel Analytics, error reporting)
 - User-facing setup docs
-- First-customer migration plan (Apollo's existing Sevanta deals)
+- First-customer migration plan (importing existing deals from incumbent tools)
 
 ## Out of Scope (Until Decided Otherwise)
 

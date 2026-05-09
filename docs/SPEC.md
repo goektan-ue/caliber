@@ -15,7 +15,7 @@ Investment professionals at venture capital, corporate venturing, and private eq
 - Want every deal logged, every email archived, and every assessment available to the team
 - Currently use Sevanta Dealflow, Affinity, Notion, or spreadsheets
 
-The first design partner is Apollo Health Ventures (longevity / healthspan focus). The product is built so a second customer with a different thesis works without code changes — the thesis is data, not configuration.
+Built so any thesis works without code changes — the thesis is data, not configuration. A health-tech firm and a fintech firm can both use Caliber by editing a single text field.
 
 ## 3. Scope
 
@@ -142,7 +142,7 @@ Rule of thumb: if it has no deal as its anchor, it does not belong in Caliber.
 - **Email provider**: Cloudflare vs. Postmark — decision in Phase 4
 - **Domain**: needs to be purchased; candidates: `caliber.vc`, `getcaliber.com`, `usecaliber.com` — pending availability check
 - **Migration from Sevanta**: cut-off vs. import — TBD per customer
-- **Pricing model**: deferred until product validates internally with Apollo
+- **Pricing model**: deferred until the product is validated with a real firm
 
 ## 8. Non-Goals (Worth Stating)
 

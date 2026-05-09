@@ -58,7 +58,7 @@ export default function OnboardingPage() {
             name="name"
             value={name}
             onChange={handleNameChange}
-            placeholder="Apollo Health Ventures"
+            placeholder="Alpha Ventures"
             required
             disabled={isPending}
           />
@@ -74,14 +74,14 @@ export default function OnboardingPage() {
               setSlug(e.target.value);
               setSlugTouched(true);
             }}
-            placeholder="apollo-health-ventures"
+            placeholder="alpha-ventures"
             pattern="[a-z0-9-]+"
             required
             disabled={isPending}
           />
           <p className="text-muted-foreground text-xs">
             Lowercase letters, numbers, and dashes. Used in your inbound email address (e.g.{" "}
-            <code>{slug || "apollo-health-ventures"}-x9k@inbox.caliber</code>).
+            <code>{slug || "alpha-ventures"}-x9k@inbox.caliber</code>).
           </p>
         </div>
 
@@ -91,7 +91,7 @@ export default function OnboardingPage() {
             id="description"
             name="description"
             rows={2}
-            placeholder="Health-tech and longevity venture capital, seed to Series A."
+            placeholder="Early-stage venture capital. Seed to Series A. Europe and the US."
             disabled={isPending}
           />
           <p className="text-muted-foreground text-xs">
@@ -105,7 +105,7 @@ export default function OnboardingPage() {
             id="thesis"
             name="thesis"
             rows={5}
-            placeholder="We back companies that extend healthspan through novel therapeutics, diagnostics, or digital interventions. Strong scientific founders, clinically validated mechanisms, clear path to revenue."
+            placeholder="We back technical founders building infrastructure for the next generation of software. Strong product instincts, defensible technology, evidence of early traction."
             disabled={isPending}
           />
           <p className="text-muted-foreground text-xs">
