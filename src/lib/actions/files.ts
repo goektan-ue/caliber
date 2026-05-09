@@ -1,0 +1,106 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentMembership } from "@/lib/data/membership";
+
+type Result = { ok: true } | { ok: false; error: string };
+
+const BUCKET = "deal-files";
+
+/**
+ * Upload a file to Supabase Storage and record its metadata.
+ *
+ * Path layout: <org_id>/<deal_id>/<random>-<original-filename>
+ * The org_id prefix lets RLS gate access without an extra DB query per file.
+ */
+export async function uploadDealFile(formData: FormData): Promise<Result> {
+  const dealId = formData.get("deal_id") as string | null;
+  const file = formData.get("file") as File | null;
+
+  if (!dealId || !file || file.size === 0) {
+    return { ok: false, error: "Missing deal id or file." };
+  }
+
+  const membership = await getCurrentMembership();
+  if (!membership) return { ok: false, error: "Not authenticated." };
+
+  const supabase = await createClient();
+
+  // Sanity-check the deal belongs to the user's org.
+  const { data: deal } = await supabase
+    .from("deals")
+    .select("id, org_id")
+    .eq("id", dealId)
+    .maybeSingle();
+  if (!deal || deal.org_id !== membership.org.id) {
+    return { ok: false, error: "Deal not found." };
+  }
+
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const random = crypto.randomUUID();
+  const path = `${membership.org.id}/${dealId}/${random}-${safeName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+
+  if (uploadError) return { ok: false, error: uploadError.message };
+
+  const { error: dbError } = await supabase.from("files").insert({
+    deal_id: dealId,
+    storage_path: path,
+    filename: file.name,
+    mime_type: file.type || null,
+    size_bytes: file.size,
+    uploaded_by: membership.user.id,
+  });
+
+  if (dbError) {
+    // Best-effort: remove the orphan blob.
+    await supabase.storage.from(BUCKET).remove([path]);
+    return { ok: false, error: dbError.message };
+  }
+
+  // Bump activity
+  await supabase
+    .from("deals")
+    .update({ last_activity_at: new Date().toISOString() })
+    .eq("id", dealId);
+
+  revalidatePath(`/deals/${dealId}`);
+  return { ok: true };
+}
+
+export async function deleteDealFile(formData: FormData): Promise<Result> {
+  const fileId = formData.get("file_id") as string | null;
+  if (!fileId) return { ok: false, error: "Missing file id." };
+
+  const supabase = await createClient();
+  const { data: file } = await supabase
+    .from("files")
+    .select("id, deal_id, storage_path")
+    .eq("id", fileId)
+    .maybeSingle();
+
+  if (!file) return { ok: false, error: "File not found." };
+
+  await supabase.storage.from(BUCKET).remove([file.storage_path]);
+  const { error } = await supabase.from("files").delete().eq("id", fileId);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath(`/deals/${file.deal_id}`);
+  return { ok: true };
+}
+
+/**
+ * Generate a short-lived signed URL so the browser can download a file
+ * without ever touching the service-role key.
+ */
+export async function getSignedFileUrl(storagePath: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(storagePath, 60 * 5);
+  if (error || !data) return null;
+  return data.signedUrl;
+}

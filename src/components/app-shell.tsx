@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutDashboard, Settings, LogOut } from "lucide-react";
+import { Inbox, Settings, LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/actions/auth";
@@ -11,7 +11,7 @@ interface AppShellProps {
 }
 
 const NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/deals", label: "Deals", icon: Inbox },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
