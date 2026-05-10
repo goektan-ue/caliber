@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Inbox, Settings, LogOut, Menu, X } from "lucide-react";
+import { Inbox, Settings, LogOut, Menu, X, Users } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ interface AppShellProps {
 
 const NAV = [
   { href: "/deals", label: "Deals", icon: Inbox },
+  { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 

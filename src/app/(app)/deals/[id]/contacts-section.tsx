@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ExternalLink, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
 
@@ -98,8 +99,16 @@ function ContactRow({
     });
   }
 
+  function stop(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   return (
-    <div className="bg-card group flex items-start gap-3 rounded-lg border p-4">
+    <Link
+      href={`/contacts/${contact.id}`}
+      className="bg-card hover:border-foreground/30 group flex items-start gap-3 rounded-lg border p-4 transition-colors"
+    >
       <Avatar name={contact.name} email={contact.email ?? ""} size="md" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
@@ -113,27 +122,41 @@ function ContactRow({
         {contact.title && <div className="text-muted-foreground text-xs">{contact.title}</div>}
         <div className="mt-1 flex flex-wrap gap-x-3 text-xs">
           {contact.email && (
-            <a href={`mailto:${contact.email}`} className="hover:text-foreground break-all">
+            <span
+              role="link"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.location.href = `mailto:${contact.email}`;
+              }}
+              className="hover:text-foreground cursor-pointer break-all"
+            >
               {contact.email}
-            </a>
+            </span>
           )}
           {contact.linkedin_url && (
-            <a
-              href={contact.linkedin_url}
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-foreground inline-flex items-center gap-1"
+            <span
+              role="link"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.open(contact.linkedin_url ?? undefined, "_blank", "noreferrer");
+              }}
+              className="hover:text-foreground inline-flex cursor-pointer items-center gap-1"
             >
               LinkedIn
               <ExternalLink className="size-3" />
-            </a>
+            </span>
           )}
         </div>
       </div>
       <div className="flex gap-1 opacity-0 transition group-hover:opacity-100">
         <button
           type="button"
-          onClick={onEdit}
+          onClick={(e) => {
+            stop(e);
+            onEdit();
+          }}
           className="hover:bg-muted rounded p-1.5"
           aria-label="Edit contact"
         >
@@ -141,7 +164,10 @@ function ContactRow({
         </button>
         <button
           type="button"
-          onClick={handleRemove}
+          onClick={(e) => {
+            stop(e);
+            handleRemove();
+          }}
           disabled={isPending}
           className="hover:bg-destructive/10 hover:text-destructive rounded p-1.5"
           aria-label="Remove contact"
@@ -149,7 +175,7 @@ function ContactRow({
           <Trash2 className="size-3.5" />
         </button>
       </div>
-    </div>
+    </Link>
   );
 }
 
