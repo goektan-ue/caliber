@@ -13,6 +13,8 @@ import {
   type Priority,
   type SourceType,
 } from "@/lib/constants/deal-fields";
+import { runMemoGeneration } from "@/lib/ai/memo";
+import { enrichFromWebsite } from "@/lib/ai/enrich";
 
 type Result<T = undefined> =
   | (T extends undefined ? { ok: true } : { ok: true; data: T })
@@ -74,12 +76,34 @@ export async function updateDealStage(formData: FormData): Promise<Result> {
   }
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  // Read existing stage so we can record the transition.
+  const { data: existing } = await supabase
+    .from("deals")
+    .select("stage")
+    .eq("id", dealId)
+    .maybeSingle();
+  const fromStage = existing?.stage as string | null;
+
   const { error } = await supabase
     .from("deals")
     .update({ stage, last_activity_at: new Date().toISOString() })
     .eq("id", dealId);
 
   if (error) return { ok: false, error: error.message };
+
+  if (fromStage && fromStage !== stage && user) {
+    await supabase.from("deal_history").insert({
+      deal_id: dealId,
+      actor_id: user.id,
+      event_type: "stage_change",
+      from_value: fromStage,
+      to_value: stage,
+    });
+  }
 
   revalidatePath(`/deals/${dealId}`);
   revalidatePath("/deals");
@@ -175,6 +199,65 @@ export async function updateDealSource(formData: FormData): Promise<Result> {
   if (error) return { ok: false, error: error.message };
 
   revalidatePath(`/deals/${dealId}`);
+  return { ok: true };
+}
+
+export async function generateMemo(formData: FormData): Promise<Result<{ memo: string }>> {
+  const dealId = formData.get("deal_id") as string | null;
+  if (!dealId) return { ok: false, error: "Missing deal id." };
+
+  const membership = await getCurrentMembership();
+  if (!membership) return { ok: false, error: "Not authenticated." };
+
+  const result = await runMemoGeneration({ orgId: membership.org.id, dealId });
+  if (!result.ok) return { ok: false, error: result.error };
+
+  revalidatePath(`/deals/${dealId}`);
+  return { ok: true, data: { memo: result.memo } };
+}
+
+export async function enrichDealFromWebsite(formData: FormData): Promise<
+  | {
+      ok: true;
+      data: {
+        description: string | null;
+        sector: string | null;
+        country: string | null;
+        suggestedTags: string[];
+      };
+    }
+  | { ok: false; error: string }
+> {
+  const url = (formData.get("website") as string | null)?.trim();
+  if (!url) return { ok: false, error: "Website URL is required." };
+
+  const membership = await getCurrentMembership();
+  if (!membership) return { ok: false, error: "Not authenticated." };
+
+  const result = await enrichFromWebsite(membership.org.id, url);
+  if (!result.ok) return { ok: false, error: result.error };
+  return { ok: true, data: result.data };
+}
+
+export async function bulkUpdateStage(formData: FormData): Promise<Result> {
+  const dealIdsRaw = formData.get("deal_ids") as string | null;
+  const stage = formData.get("stage") as string | null;
+
+  if (!dealIdsRaw || !stage) return { ok: false, error: "Missing deals or stage." };
+  if (!STAGE_VALUES.includes(stage as Stage)) return { ok: false, error: "Invalid stage." };
+
+  const dealIds = dealIdsRaw.split(",").filter(Boolean);
+  if (dealIds.length === 0) return { ok: false, error: "No deals selected." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("deals")
+    .update({ stage, last_activity_at: new Date().toISOString() })
+    .in("id", dealIds);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/deals");
   return { ok: true };
 }
 

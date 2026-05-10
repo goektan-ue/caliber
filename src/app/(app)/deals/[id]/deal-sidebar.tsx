@@ -1,5 +1,6 @@
 import { DealDetailsCard } from "./details-card";
 import { FilesSection } from "./files-section";
+import { MemoButton } from "./memo-button";
 import { SourceCard } from "./source-card";
 import { SupportingInfoCard } from "./supporting-info-card";
 import { TagsSection } from "./tags-section";
@@ -73,6 +74,15 @@ export function DealSidebar({ deal, files, tags, originatorName }: Props) {
         </h2>
         <div className="mt-3">
           <FilesSection dealId={deal.id} files={files} />
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+          AI tools
+        </h2>
+        <div className="mt-3">
+          <MemoButton dealId={deal.id} />
         </div>
       </section>
     </aside>

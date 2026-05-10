@@ -69,6 +69,12 @@ export default function SignInPage() {
           <Button type="submit" disabled={isPending} className="w-full">
             {isPending ? "Signing in…" : "Sign in"}
           </Button>
+          <Link
+            href="/forgot-password"
+            className="text-muted-foreground hover:text-foreground block text-center text-xs"
+          >
+            Forgot your password?
+          </Link>
         </form>
       </CardContent>
       <CardFooter className="text-muted-foreground text-sm">

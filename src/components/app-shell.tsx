@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Inbox, Settings, LogOut, Menu, X, Users } from "lucide-react";
+import { Inbox, Settings, LogOut, Menu, X, Users, CheckSquare, BarChart3 } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ChatWidget } from "@/components/chat-widget";
+import { CommandPalette } from "@/components/command-palette";
+import { NotificationsBell } from "@/components/notifications-bell";
+import { SearchButton } from "@/components/search-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { signOut } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
@@ -20,6 +23,8 @@ interface AppShellProps {
 const NAV = [
   { href: "/deals", label: "Deals", icon: Inbox },
   { href: "/contacts", label: "Contacts", icon: Users },
+  { href: "/tasks", label: "Tasks", icon: CheckSquare },
+  { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -69,6 +74,10 @@ export function AppShell({ membership, children }: AppShellProps) {
           </button>
         </div>
 
+        <div className="px-3 pt-3">
+          <SearchButton />
+        </div>
+
         <nav className="flex-1 space-y-1 p-3">
           {NAV.map(({ href, label, icon: Icon }) => (
             <Link
@@ -84,7 +93,7 @@ export function AppShell({ membership, children }: AppShellProps) {
         </nav>
 
         <div className="border-sidebar-border space-y-3 border-t p-4">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Avatar name={membership.displayName} email={membership.user.email} size="md" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium">
@@ -94,6 +103,7 @@ export function AppShell({ membership, children }: AppShellProps) {
                 {membership.user.email}
               </div>
             </div>
+            <NotificationsBell userId={membership.user.id} />
             <ThemeToggle />
           </div>
           <form action={signOut}>
@@ -116,6 +126,7 @@ export function AppShell({ membership, children }: AppShellProps) {
 
       <main className="min-w-0 flex-1 overflow-auto pt-14 md:pt-0">{children}</main>
 
+      <CommandPalette />
       <ChatWidget />
     </div>
   );

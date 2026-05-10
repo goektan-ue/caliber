@@ -1,7 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/sign-in", "/sign-up", "/welcome"];
+const PUBLIC_PATHS = [
+  "/",
+  "/sign-in",
+  "/sign-up",
+  "/welcome",
+  "/forgot-password",
+  "/reset-password",
+];
 
 /**
  * Refresh the Supabase auth session on every request and gate protected routes.

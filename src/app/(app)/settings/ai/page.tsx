@@ -9,8 +9,6 @@ export default async function AiSettingsPage() {
   const membership = await getCurrentMembership();
   if (!membership) return null;
 
-  // Members shouldn't see this tab at all (filtered in layout), but server-side
-  // gate the page in case someone hits the URL directly.
   if (membership.role !== "admin") {
     redirect("/settings/profile");
   }
@@ -18,7 +16,7 @@ export default async function AiSettingsPage() {
   const supabase = await createClient();
   const { data: settings } = await supabase
     .from("org_settings")
-    .select("anthropic_api_key_encrypted")
+    .select("anthropic_api_key_encrypted, ai_auto_assess, ai_auto_tag, ai_auto_enrich")
     .eq("org_id", membership.org.id)
     .maybeSingle();
 
@@ -26,6 +24,9 @@ export default async function AiSettingsPage() {
     <AiSettingsForm
       orgId={membership.org.id}
       hasKey={Boolean(settings?.anthropic_api_key_encrypted)}
+      aiAutoAssess={settings?.ai_auto_assess ?? true}
+      aiAutoTag={settings?.ai_auto_tag ?? false}
+      aiAutoEnrich={settings?.ai_auto_enrich ?? false}
     />
   );
 }

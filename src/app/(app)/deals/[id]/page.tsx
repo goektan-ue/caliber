@@ -11,6 +11,7 @@ import { CommentsSection } from "./comments-section";
 import { ContactsSection } from "./contacts-section";
 import { DealHeader } from "./deal-header";
 import { DealSidebar } from "./deal-sidebar";
+import { TasksSection } from "./tasks-section";
 
 interface DealRow {
   id: string;
@@ -91,6 +92,8 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
     { data: rawTagLinks },
     { data: rawContacts },
     { data: rawMembers },
+    { data: rawTasks },
+    { data: rawHistory },
   ] = await Promise.all([
     supabase
       .from("comments")
@@ -110,6 +113,17 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
       .eq("deal_id", id)
       .order("created_at", { ascending: true }),
     supabase.rpc("list_org_members", { p_org_id: membership.org.id }),
+    supabase
+      .from("tasks")
+      .select("id, title, description, due_date, completed_at, assigned_to")
+      .eq("deal_id", id)
+      .order("completed_at", { ascending: true, nullsFirst: true })
+      .order("due_date", { ascending: true, nullsFirst: false }),
+    supabase
+      .from("deal_history")
+      .select("id, event_type, from_value, to_value, actor_id, created_at")
+      .eq("deal_id", id)
+      .order("created_at", { ascending: true }),
   ]);
 
   const comments = (rawComments ?? []) as CommentRow[];
@@ -121,6 +135,22 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
     ...c,
     role: c.role as ContactRole | null,
   }));
+  const tasks = (rawTasks ?? []) as Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    due_date: string | null;
+    completed_at: string | null;
+    assigned_to: string | null;
+  }>;
+  const history = (rawHistory ?? []) as Array<{
+    id: string;
+    event_type: string;
+    from_value: string | null;
+    to_value: string | null;
+    actor_id: string | null;
+    created_at: string;
+  }>;
 
   const memberRows = (rawMembers ?? []) as Array<{
     user_id: string;
@@ -185,7 +215,13 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
 
         <div className="space-y-12">
           <ContactsSection dealId={deal.id} contacts={contacts} />
-          <CommentsSection dealId={deal.id} comments={comments} userLookup={userLookup} />
+          <TasksSection dealId={deal.id} tasks={tasks} orgUsers={orgUsers} />
+          <CommentsSection
+            dealId={deal.id}
+            comments={comments}
+            history={history}
+            userLookup={userLookup}
+          />
         </div>
       </div>
     </div>

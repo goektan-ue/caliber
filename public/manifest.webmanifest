@@ -1,0 +1,17 @@
+{
+  "name": "Caliber",
+  "short_name": "Caliber",
+  "description": "AI-first dealflow management for VCs and PE firms.",
+  "start_url": "/deals",
+  "display": "standalone",
+  "background_color": "#fafaf9",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

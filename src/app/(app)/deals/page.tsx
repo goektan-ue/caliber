@@ -1,17 +1,19 @@
 import Link from "next/link";
-import { Inbox, Plus } from "lucide-react";
+import { Download, Inbox, LayoutGrid, Plus, Table } from "lucide-react";
 
 import { getCurrentMembership } from "@/lib/data/membership";
 import { createClient } from "@/lib/supabase/server";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { STAGES, STAGE_LABEL, type Stage } from "@/lib/constants/stages";
-import { relativeTime } from "@/lib/utils/date";
+import { STAGES, type Stage } from "@/lib/constants/stages";
+
+import { DealsTable } from "./deals-table";
+import { DealsKanban } from "./deals-kanban";
 
 interface SearchParams {
   stage?: string;
   q?: string;
+  view?: string;
 }
 
 interface DealRow {
@@ -28,6 +30,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const stageFilter = params.stage as Stage | undefined;
   const query = params.q?.trim() ?? "";
+  const view = params.view === "kanban" ? "kanban" : "table";
 
   const membership = await getCurrentMembership();
   if (!membership) return null;
@@ -80,19 +83,56 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="container mx-auto max-w-7xl px-8 py-10">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Deals</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             {totalCount} {totalCount === 1 ? "deal" : "deals"} in pipeline
           </p>
         </div>
-        <Button asChild>
-          <Link href="/deals/new">
-            <Plus className="size-4" />
-            New deal
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <div className="bg-muted flex rounded-md p-0.5">
+            <Link
+              href={{ pathname: "/deals", query: { ...(stageFilter && { stage: stageFilter }) } }}
+              className={
+                "flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors " +
+                (view === "table"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground")
+              }
+            >
+              <Table className="size-3.5" />
+              Table
+            </Link>
+            <Link
+              href={{
+                pathname: "/deals",
+                query: { ...(stageFilter && { stage: stageFilter }), view: "kanban" },
+              }}
+              className={
+                "flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors " +
+                (view === "kanban"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground")
+              }
+            >
+              <LayoutGrid className="size-3.5" />
+              Kanban
+            </Link>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <a href="/api/export/deals">
+              <Download className="size-3.5" />
+              Export CSV
+            </a>
+          </Button>
+          <Button asChild>
+            <Link href="/deals/new">
+              <Plus className="size-4" />
+              New deal
+            </Link>
+          </Button>
+        </div>
       </header>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -119,48 +159,12 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
       </form>
 
       {deals.length > 0 ? (
-        <div className="mt-6 overflow-hidden rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40">
-              <tr className="text-muted-foreground text-left text-xs tracking-wider uppercase">
-                <th className="px-4 py-3 font-medium">Deal</th>
-                <th className="px-4 py-3 font-medium">Stage</th>
-                <th className="px-4 py-3 font-medium">Owner</th>
-                <th className="px-4 py-3 font-medium">Last activity</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {deals.map((deal) => {
-                const owner = deal.owner_id ? userLookup[deal.owner_id] : null;
-                return (
-                  <tr key={deal.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/deals/${deal.id}`}
-                        className="hover:text-foreground font-medium"
-                      >
-                        {deal.name}
-                      </Link>
-                      {deal.description && (
-                        <div className="text-muted-foreground line-clamp-1 text-xs">
-                          {deal.description}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant="muted">{STAGE_LABEL[deal.stage]}</Badge>
-                    </td>
-                    <td className="text-muted-foreground px-4 py-3 text-xs">
-                      {owner ? (owner.displayName ?? owner.email) : "—"}
-                    </td>
-                    <td className="text-muted-foreground px-4 py-3 text-xs">
-                      {relativeTime(deal.last_activity_at)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="mt-6">
+          {view === "kanban" ? (
+            <DealsKanban deals={deals} userLookup={userLookup} />
+          ) : (
+            <DealsTable deals={deals} userLookup={userLookup} />
+          )}
         </div>
       ) : (
         <div className="mt-6 flex flex-col items-center gap-4 rounded-lg border border-dashed py-16 text-center">

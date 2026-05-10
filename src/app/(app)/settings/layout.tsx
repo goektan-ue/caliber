@@ -6,7 +6,11 @@ const TABS = [
   { href: "/settings/profile", label: "Profile", adminOnly: false },
   { href: "/settings/organization", label: "Organization", adminOnly: false },
   { href: "/settings/members", label: "Members", adminOnly: false },
+  { href: "/settings/funds", label: "Funds", adminOnly: false },
+  { href: "/settings/custom-fields", label: "Custom fields", adminOnly: true },
   { href: "/settings/ai", label: "AI", adminOnly: true },
+  { href: "/settings/integrations", label: "Integrations", adminOnly: true },
+  { href: "/settings/audit", label: "Audit log", adminOnly: true },
 ] as const;
 
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
