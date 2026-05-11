@@ -3,9 +3,12 @@ import { Users } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { getCurrentMembership } from "@/lib/data/membership";
 import { createClient } from "@/lib/supabase/server";
 import { CONTACT_ROLE_LABEL, type ContactRole } from "@/lib/constants/deal-fields";
+
+const PAGE_SIZE = 60;
 
 interface ContactRow {
   id: string;
@@ -25,27 +28,32 @@ interface GroupedContact {
 export default async function ContactsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const query = params.q?.trim() ?? "";
+  const page = Math.max(1, Number(params.page) || 1);
 
   const membership = await getCurrentMembership();
   if (!membership) return null;
 
   const supabase = await createClient();
+  const from = (page - 1) * PAGE_SIZE;
+  const to = from + PAGE_SIZE - 1;
   let req = supabase
     .from("contacts")
-    .select("id, name, email, title, role, deal_id, created_at")
+    .select("id, name, email, title, role, deal_id, created_at", { count: "exact" })
     .eq("org_id", membership.org.id)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .range(from, to);
 
   if (query) {
     req = req.or(`name.ilike.%${query}%,email.ilike.%${query}%,title.ilike.%${query}%`);
   }
 
-  const { data: rawContacts } = await req;
+  const { data: rawContacts, count: filteredCount } = await req;
   const contacts = (rawContacts ?? []) as ContactRow[];
+  const total = filteredCount ?? 0;
 
   // Group by email (or name if missing).
   const groups = new Map<string, GroupedContact>();
@@ -68,7 +76,7 @@ export default async function ContactsPage({
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Contacts</h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            {grouped.length} {grouped.length === 1 ? "contact" : "contacts"}
+            {total.toLocaleString()} {total === 1 ? "contact" : "contacts"}
             {query && ` matching “${query}”`}
           </p>
         </div>
@@ -78,38 +86,52 @@ export default async function ContactsPage({
       </header>
 
       {grouped.length > 0 ? (
-        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {grouped.map(({ representative, totalDeals }) => (
-            <Link
-              key={representative.id}
-              href={`/contacts/${representative.id}`}
-              className="bg-card hover:border-foreground/30 group flex items-start gap-3 rounded-lg border p-4 transition-colors"
-            >
-              <Avatar name={representative.name} email={representative.email ?? ""} size="lg" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{representative.name}</div>
-                {representative.title && (
-                  <div className="text-muted-foreground truncate text-xs">
-                    {representative.title}
+        <>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {grouped.map(({ representative, totalDeals }) => (
+              <Link
+                key={representative.id}
+                href={`/contacts/${representative.id}`}
+                className="bg-card hover:border-foreground/30 group flex items-start gap-3 rounded-lg border p-4 transition-colors"
+              >
+                <Avatar name={representative.name} email={representative.email ?? ""} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{representative.name}</div>
+                  {representative.title && (
+                    <div className="text-muted-foreground truncate text-xs">
+                      {representative.title}
+                    </div>
+                  )}
+                  <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 text-xs">
+                    {representative.role && (
+                      <span className="text-foreground">
+                        {CONTACT_ROLE_LABEL[representative.role as ContactRole]}
+                      </span>
+                    )}
+                    {representative.email && (
+                      <span className="truncate">· {representative.email}</span>
+                    )}
                   </div>
-                )}
-                <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 text-xs">
-                  {representative.role && (
-                    <span className="text-foreground">
-                      {CONTACT_ROLE_LABEL[representative.role as ContactRole]}
-                    </span>
-                  )}
-                  {representative.email && (
-                    <span className="truncate">· {representative.email}</span>
-                  )}
+                  <div className="text-muted-foreground mt-2 text-xs">
+                    Linked to {totalDeals} {totalDeals === 1 ? "deal" : "deals"}
+                  </div>
                 </div>
-                <div className="text-muted-foreground mt-2 text-xs">
-                  Linked to {totalDeals} {totalDeals === 1 ? "deal" : "deals"}
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+              </Link>
+            ))}
+          </div>
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            hrefForPage={(p) => {
+              const sp = new URLSearchParams();
+              if (query) sp.set("q", query);
+              if (p > 1) sp.set("page", String(p));
+              const qs = sp.toString();
+              return qs ? `/contacts?${qs}` : "/contacts";
+            }}
+          />
+        </>
       ) : (
         <div className="mt-8 flex flex-col items-center gap-4 rounded-lg border border-dashed py-16 text-center">
           <div className="bg-secondary text-secondary-foreground flex size-12 items-center justify-center rounded-full">

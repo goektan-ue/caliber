@@ -5,15 +5,20 @@ import { getCurrentMembership } from "@/lib/data/membership";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { STAGES, type Stage } from "@/lib/constants/stages";
 
 import { DealsTable } from "./deals-table";
 import { DealsKanban } from "./deals-kanban";
 
+const PAGE_SIZE = 50;
+const KANBAN_LIMIT = 500;
+
 interface SearchParams {
   stage?: string;
   q?: string;
   view?: string;
+  page?: string;
 }
 
 interface DealRow {
@@ -31,6 +36,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
   const stageFilter = params.stage as Stage | undefined;
   const query = params.q?.trim() ?? "";
   const view = params.view === "kanban" ? "kanban" : "table";
+  const page = Math.max(1, Number(params.page) || 1);
 
   const membership = await getCurrentMembership();
   if (!membership) return null;
@@ -39,17 +45,28 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
 
   let dealsQuery = supabase
     .from("deals")
-    .select("id, name, description, stage, status, owner_id, last_activity_at")
+    .select("id, name, description, stage, status, owner_id, last_activity_at", {
+      count: "exact",
+    })
     .eq("org_id", membership.org.id)
     .is("deleted_at", null)
-    .order("last_activity_at", { ascending: false })
-    .limit(200);
+    .order("last_activity_at", { ascending: false });
 
   if (stageFilter) dealsQuery = dealsQuery.eq("stage", stageFilter);
   if (query) dealsQuery = dealsQuery.ilike("name", `%${query}%`);
 
-  const { data: rawDeals } = await dealsQuery;
+  // Kanban needs to show every card up to a reasonable cap; table paginates.
+  if (view === "kanban") {
+    dealsQuery = dealsQuery.range(0, KANBAN_LIMIT - 1);
+  } else {
+    const from = (page - 1) * PAGE_SIZE;
+    const to = from + PAGE_SIZE - 1;
+    dealsQuery = dealsQuery.range(from, to);
+  }
+
+  const { data: rawDeals, count: filteredCount } = await dealsQuery;
   const deals = (rawDeals ?? []) as DealRow[];
+  const total = filteredCount ?? 0;
 
   // Build a per-stage count for the filter pills.
   const { data: stageCounts } = await supabase
@@ -163,7 +180,22 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
           {view === "kanban" ? (
             <DealsKanban deals={deals} userLookup={userLookup} />
           ) : (
-            <DealsTable deals={deals} userLookup={userLookup} />
+            <>
+              <DealsTable deals={deals} userLookup={userLookup} />
+              <Pagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={total}
+                hrefForPage={(p) => {
+                  const sp = new URLSearchParams();
+                  if (stageFilter) sp.set("stage", stageFilter);
+                  if (query) sp.set("q", query);
+                  if (p > 1) sp.set("page", String(p));
+                  const qs = sp.toString();
+                  return qs ? `/deals?${qs}` : "/deals";
+                }}
+              />
+            </>
           )}
         </div>
       ) : (
