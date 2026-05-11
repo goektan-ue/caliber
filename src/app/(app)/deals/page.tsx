@@ -99,7 +99,11 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
   }
 
   return (
-    <div className="container mx-auto max-w-7xl px-8 py-10">
+    <div
+      className={
+        view === "kanban" ? "mx-auto w-full px-8 py-10" : "container mx-auto max-w-7xl px-8 py-10"
+      }
+    >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Deals</h1>
