@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Briefcase, ExternalLink, Globe, Mail } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { StageBadge } from "@/components/ui/stage-badge";
 import { CONTACT_ROLE_LABEL, type ContactRole } from "@/lib/constants/deal-fields";
-import { STAGE_LABEL, type Stage } from "@/lib/constants/stages";
+import { type Stage } from "@/lib/constants/stages";
 import { DEMO_DEALS, getAllDemoContacts, getDemoContact } from "@/lib/demo/data";
 
 export default async function DemoContactDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -54,17 +54,22 @@ export default async function DemoContactDetail({ params }: { params: Promise<{ 
         Back to contacts
       </Link>
 
-      <header className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-center">
-        <Avatar name={contact.name} email={contact.email ?? ""} size="lg" />
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">{contact.name}</h1>
-          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 text-sm">
-            {contact.role && (
-              <span className="text-foreground">{CONTACT_ROLE_LABEL[contact.role]}</span>
-            )}
-            {contact.title && <span>· {contact.title}</span>}
+      <header className="mt-6 flex flex-wrap items-center justify-between gap-5">
+        <div className="flex items-center gap-5">
+          <Avatar name={contact.name} email={contact.email ?? ""} size="lg" />
+          <div className="min-w-0">
+            <h1 className="text-3xl font-semibold tracking-tight">{contact.name}</h1>
+            <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+              {contact.role && (
+                <span className="text-foreground">{CONTACT_ROLE_LABEL[contact.role]}</span>
+              )}
+              {contact.title && <span>· {contact.title}</span>}
+            </div>
           </div>
         </div>
+        <p className="text-muted-foreground text-xs italic">
+          Edit, delete, and notes available after sign-up.
+        </p>
       </header>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[280px_1fr]">
@@ -155,7 +160,7 @@ export default async function DemoContactDetail({ params }: { params: Promise<{ 
                         </div>
                       )}
                     </div>
-                    <Badge variant="muted">{STAGE_LABEL[deal.stage]}</Badge>
+                    <StageBadge stage={deal.stage} />
                   </Link>
                 ))}
               </div>

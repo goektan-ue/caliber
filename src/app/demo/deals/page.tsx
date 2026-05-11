@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Download, Inbox, LayoutGrid, Plus, Table } from "lucide-react";
+import { Inbox, LayoutGrid, Plus, Table, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { StageBadge } from "@/components/ui/stage-badge";
 import { STAGES, STAGE_LABEL, type Stage } from "@/lib/constants/stages";
 import { DEMO_DEALS, DEMO_USER_LOOKUP } from "@/lib/demo/data";
 import { relativeTime } from "@/lib/utils/date";
@@ -73,7 +74,7 @@ export default async function DemoDealsPage({
             </Link>
           </div>
           <Button variant="outline" size="sm" disabled>
-            <Download className="size-3.5" />
+            <Upload className="size-3.5" />
             Export CSV
           </Button>
           <Button disabled>
@@ -167,7 +168,7 @@ function DealsTable({ deals }: { deals: typeof DEMO_DEALS }) {
                   )}
                 </td>
                 <td className="px-4 py-3">
-                  <Badge variant="muted">{STAGE_LABEL[deal.stage]}</Badge>
+                  <StageBadge stage={deal.stage} />
                 </td>
                 <td className="text-muted-foreground px-4 py-3 text-xs">
                   {owner ? (owner.displayName ?? owner.email) : "—"}

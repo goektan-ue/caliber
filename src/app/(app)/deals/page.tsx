@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, Inbox, LayoutGrid, Plus, Table } from "lucide-react";
+import { Inbox, LayoutGrid, Plus, Table, Upload } from "lucide-react";
 
 import { getCurrentMembership } from "@/lib/data/membership";
 import { createClient } from "@/lib/supabase/server";
@@ -122,7 +122,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
           </div>
           <Button variant="outline" size="sm" asChild>
             <a href="/api/export/deals">
-              <Download className="size-3.5" />
+              <Upload className="size-3.5" />
               Export CSV
             </a>
           </Button>

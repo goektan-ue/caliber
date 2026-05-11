@@ -4,11 +4,15 @@ import { ArrowLeft, ExternalLink, Mail, MessageSquare, Briefcase, Globe } from "
 
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { StageBadge } from "@/components/ui/stage-badge";
 import { getCurrentMembership } from "@/lib/data/membership";
 import { createClient } from "@/lib/supabase/server";
 import { CONTACT_ROLE_LABEL, type ContactRole } from "@/lib/constants/deal-fields";
-import { STAGE_LABEL, type Stage } from "@/lib/constants/stages";
+import { type Stage } from "@/lib/constants/stages";
 import { formatDate, relativeTime } from "@/lib/utils/date";
+
+import { ContactActions } from "./contact-actions";
+import { ContactNotesSection } from "./contact-notes-section";
 
 interface ContactRow {
   id: string;
@@ -60,6 +64,33 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
 
   if (!contact || contact.org_id !== membership.org.id) {
     notFound();
+  }
+
+  // Load notes for this contact, plus org members for author name lookup.
+  const [{ data: rawNotes }, { data: rawMembers }] = await Promise.all([
+    supabase
+      .from("contact_notes")
+      .select("id, author_id, body_md, created_at")
+      .eq("contact_id", id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: true }),
+    supabase.rpc("list_org_members", { p_org_id: membership.org.id }),
+  ]);
+
+  const notes = (rawNotes ?? []) as Array<{
+    id: string;
+    author_id: string | null;
+    body_md: string;
+    created_at: string;
+  }>;
+
+  const userLookup: Record<string, { displayName: string | null; email: string }> = {};
+  for (const m of (rawMembers ?? []) as Array<{
+    user_id: string;
+    email: string;
+    display_name: string | null;
+  }>) {
+    userLookup[m.user_id] = { displayName: m.display_name, email: m.email };
   }
 
   // Find every other contact row in the org with the same email — that's how
@@ -144,19 +175,32 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         Back to contacts
       </Link>
 
-      <header className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-center">
-        <Avatar name={contact.name} email={contact.email ?? ""} size="lg" />
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">{contact.name}</h1>
-          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 text-sm">
-            {contact.role && (
-              <span className="text-foreground">
-                {CONTACT_ROLE_LABEL[contact.role as ContactRole]}
-              </span>
-            )}
-            {contact.title && <span>· {contact.title}</span>}
+      <header className="mt-6 flex flex-wrap items-center justify-between gap-5">
+        <div className="flex items-center gap-5">
+          <Avatar name={contact.name} email={contact.email ?? ""} size="lg" />
+          <div className="min-w-0">
+            <h1 className="text-3xl font-semibold tracking-tight">{contact.name}</h1>
+            <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+              {contact.role && (
+                <span className="text-foreground">
+                  {CONTACT_ROLE_LABEL[contact.role as ContactRole]}
+                </span>
+              )}
+              {contact.title && <span>· {contact.title}</span>}
+            </div>
           </div>
         </div>
+        <ContactActions
+          contact={{
+            id: contact.id,
+            deal_id: contact.deal_id,
+            name: contact.name,
+            email: contact.email,
+            title: contact.title,
+            linkedin_url: contact.linkedin_url,
+            role: contact.role as ContactRole | null,
+          }}
+        />
       </header>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[280px_1fr]">
@@ -171,6 +215,12 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
 
         <div className="space-y-12">
           <DealsSection deals={linkedDeals} />
+          <ContactNotesSection
+            contactId={contact.id}
+            currentUserId={membership.user.id}
+            notes={notes}
+            userLookup={userLookup}
+          />
           <MailsSection mails={mails} contactEmail={contact.email} />
         </div>
       </div>
@@ -288,7 +338,7 @@ function DealsSection({
                   </div>
                 )}
               </div>
-              <Badge variant="muted">{STAGE_LABEL[deal.stage]}</Badge>
+              <StageBadge stage={deal.stage} />
             </Link>
           ))}
         </div>

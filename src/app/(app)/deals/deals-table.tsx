@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { STAGE_LABEL, type Stage } from "@/lib/constants/stages";
+import { StageBadge } from "@/components/ui/stage-badge";
+import { type Stage } from "@/lib/constants/stages";
 import { relativeTime } from "@/lib/utils/date";
 
 import { BulkActionBar } from "./bulk-action-bar";
@@ -88,7 +88,7 @@ export function DealsTable({ deals, userLookup }: Props) {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant="muted">{STAGE_LABEL[deal.stage]}</Badge>
+                    <StageBadge stage={deal.stage} />
                   </td>
                   <td className="text-muted-foreground px-4 py-3 text-xs">
                     {owner ? (owner.displayName ?? owner.email) : "—"}

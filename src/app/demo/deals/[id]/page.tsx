@@ -4,8 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Bot,
-  CheckCircle2,
-  Circle,
   Clock,
   ExternalLink,
   FileText,
@@ -15,6 +13,7 @@ import {
 
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { StageBadge } from "@/components/ui/stage-badge";
 import { Button } from "@/components/ui/button";
 import { STAGE_LABEL, type Stage } from "@/lib/constants/stages";
 import {
@@ -201,42 +200,6 @@ export default async function DemoDealDetail({ params }: { params: Promise<{ id:
                       )}
                     </div>
                   </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {deal.tasks.length > 0 && (
-            <section>
-              <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                Tasks
-              </h2>
-              <div className="mt-4 space-y-2">
-                {deal.tasks.map((t) => (
-                  <div key={t.id} className="bg-card flex items-start gap-3 rounded-lg border p-3">
-                    {t.completed_at ? (
-                      <CheckCircle2 className="text-foreground mt-0.5 size-4 shrink-0" />
-                    ) : (
-                      <Circle className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className={
-                          "text-sm " + (t.completed_at ? "text-muted-foreground line-through" : "")
-                        }
-                      >
-                        {t.title}
-                      </div>
-                      {t.description && (
-                        <div className="text-muted-foreground mt-1 text-xs">{t.description}</div>
-                      )}
-                      {t.due_date && (
-                        <div className="text-muted-foreground mt-1 text-xs">
-                          Due {formatDate(t.due_date)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
                 ))}
               </div>
             </section>

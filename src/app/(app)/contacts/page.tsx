@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Users } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
+import { Input } from "@/components/ui/input";
 import { getCurrentMembership } from "@/lib/data/membership";
 import { createClient } from "@/lib/supabase/server";
 import { CONTACT_ROLE_LABEL, type ContactRole } from "@/lib/constants/deal-fields";
@@ -21,21 +22,32 @@ interface GroupedContact {
   totalDeals: number;
 }
 
-export default async function ContactsPage() {
+export default async function ContactsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const params = await searchParams;
+  const query = params.q?.trim() ?? "";
+
   const membership = await getCurrentMembership();
   if (!membership) return null;
 
   const supabase = await createClient();
-  const { data: rawContacts } = await supabase
+  let req = supabase
     .from("contacts")
     .select("id, name, email, title, role, deal_id, created_at")
     .eq("org_id", membership.org.id)
     .order("created_at", { ascending: false });
 
+  if (query) {
+    req = req.or(`name.ilike.%${query}%,email.ilike.%${query}%,title.ilike.%${query}%`);
+  }
+
+  const { data: rawContacts } = await req;
   const contacts = (rawContacts ?? []) as ContactRow[];
 
-  // Group by email (or by name when email is missing). Pick the most recently
-  // created row as the representative — that's the one a click will land on.
+  // Group by email (or name if missing).
   const groups = new Map<string, GroupedContact>();
   for (const c of contacts) {
     const key = c.email ? c.email.toLowerCase() : `name:${c.name.toLowerCase()}`;
@@ -52,11 +64,17 @@ export default async function ContactsPage() {
 
   return (
     <div className="container mx-auto max-w-6xl px-8 py-10">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Contacts</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {grouped.length} {grouped.length === 1 ? "contact" : "contacts"} across your pipeline
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Contacts</h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {grouped.length} {grouped.length === 1 ? "contact" : "contacts"}
+            {query && ` matching “${query}”`}
+          </p>
+        </div>
+        <form className="w-full max-w-xs">
+          <Input name="q" defaultValue={query} placeholder="Search by name, email, title…" />
+        </form>
       </header>
 
       {grouped.length > 0 ? (
@@ -98,10 +116,11 @@ export default async function ContactsPage() {
             <Users className="size-5" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-semibold">No contacts yet</h3>
+            <h3 className="text-base font-semibold">{query ? "No matches" : "No contacts yet"}</h3>
             <p className="text-muted-foreground max-w-sm text-sm">
-              Founders, advisors, and investors land here automatically as they show up in deal
-              emails — or add them manually from a deal page.
+              {query
+                ? "Try a different search term."
+                : "Founders, advisors, and investors land here automatically as they show up in deal emails — or add them manually from a deal page."}
             </p>
           </div>
         </div>
