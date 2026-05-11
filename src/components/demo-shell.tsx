@@ -41,8 +41,8 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
         <aside
           className={cn(
             "bg-sidebar text-sidebar-foreground border-sidebar-border flex w-64 shrink-0 flex-col border-r transition-transform",
-            "md:relative md:translate-x-0",
-            "fixed inset-y-9 left-0 z-40 md:inset-y-auto md:h-auto",
+            "md:relative md:inset-y-auto md:translate-x-0",
+            "fixed inset-y-9 left-0 z-40",
             mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
           )}
         >
@@ -113,7 +113,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
 
 function DemoBanner() {
   return (
-    <div className="bg-foreground text-background fixed inset-x-0 top-0 z-50 flex h-9 items-center justify-center gap-3 px-4 text-xs font-medium">
+    <div className="bg-foreground text-background z-50 flex h-9 shrink-0 items-center justify-center gap-3 px-4 text-xs font-medium">
       <span>You&apos;re browsing Caliber in demo mode — read-only with sample data.</span>
       <Link href="/sign-up" className="underline-offset-2 hover:underline">
         Sign up free →
