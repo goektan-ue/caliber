@@ -1,5 +1,6 @@
 import { DealDetailsCard } from "./details-card";
 import { FilesSection } from "./files-section";
+import { FundsSection } from "./funds-section";
 import { MemoButton } from "./memo-button";
 import { SourceCard } from "./source-card";
 import { SupportingInfoCard } from "./supporting-info-card";
@@ -29,10 +30,19 @@ interface Props {
     created_at: string;
   }>;
   tags: Array<{ id: string; name: string }>;
+  dealFunds: Array<{ id: string; name: string }>;
+  availableFunds: Array<{ id: string; name: string }>;
   originatorName: string | null;
 }
 
-export function DealSidebar({ deal, files, tags, originatorName }: Props) {
+export function DealSidebar({
+  deal,
+  files,
+  tags,
+  dealFunds,
+  availableFunds,
+  originatorName,
+}: Props) {
   return (
     <aside className="space-y-8">
       <DealDetailsCard
@@ -58,6 +68,19 @@ export function DealSidebar({ deal, files, tags, originatorName }: Props) {
         sourceNotes={deal.sourceNotes}
         originatorName={originatorName}
       />
+
+      <section>
+        <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+          Funds
+        </h2>
+        <div className="mt-3">
+          <FundsSection
+            dealId={deal.id}
+            selectedFunds={dealFunds}
+            availableFunds={availableFunds}
+          />
+        </div>
+      </section>
 
       <section>
         <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">

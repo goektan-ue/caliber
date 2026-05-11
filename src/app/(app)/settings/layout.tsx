@@ -11,6 +11,7 @@ const TABS = [
   { href: "/settings/ai", label: "AI", adminOnly: true },
   { href: "/settings/integrations", label: "Integrations", adminOnly: true },
   { href: "/settings/audit", label: "Audit log", adminOnly: true },
+  { href: "/settings/recycle-bin", label: "Recycle bin", adminOnly: false },
 ] as const;
 
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {

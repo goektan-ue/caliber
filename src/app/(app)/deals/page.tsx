@@ -10,6 +10,7 @@ import { STAGES, type Stage } from "@/lib/constants/stages";
 
 import { DealsTable } from "./deals-table";
 import { DealsKanban } from "./deals-kanban";
+import { SavedViewsBar, type SavedView } from "./saved-views-bar";
 
 const PAGE_SIZE = 50;
 const KANBAN_LIMIT = 500;
@@ -89,6 +90,20 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
   const { data: rawMembers } = await supabase.rpc("list_org_members", {
     p_org_id: membership.org.id,
   });
+
+  // Saved views applicable to this page (private to me + org-shared).
+  const { data: rawSavedViews } = await supabase
+    .from("saved_views")
+    .select("id, name, is_shared, filter, user_id")
+    .eq("org_id", membership.org.id)
+    .eq("path", "/deals")
+    .order("created_at", { ascending: true });
+  const savedViews = (rawSavedViews ?? []) as SavedView[];
+
+  const currentFilter: Record<string, string> = {};
+  if (stageFilter) currentFilter.stage = stageFilter;
+  if (query) currentFilter.q = query;
+  if (view === "kanban") currentFilter.view = "kanban";
   const userLookup: Record<string, { displayName: string | null; email: string }> = {};
   for (const m of (rawMembers ?? []) as Array<{
     user_id: string;
@@ -168,6 +183,13 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
           />
         ))}
       </div>
+
+      <SavedViewsBar
+        savedViews={savedViews}
+        currentUserId={membership.user.id}
+        currentFilter={currentFilter}
+        basePath="/deals"
+      />
 
       <form className="mt-4">
         <Input

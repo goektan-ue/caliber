@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/data/membership";
+import { logAudit } from "@/lib/audit/log";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -69,6 +70,14 @@ export async function uploadDealFile(formData: FormData): Promise<Result> {
     .update({ last_activity_at: new Date().toISOString() })
     .eq("id", dealId);
 
+  await logAudit({
+    orgId: membership.org.id,
+    action: "uploaded",
+    entityType: "file",
+    entityId: null,
+    changes: { deal_id: dealId, filename: file.name, size_bytes: file.size },
+  });
+
   revalidatePath(`/deals/${dealId}`);
   return { ok: true };
 }
@@ -80,7 +89,7 @@ export async function deleteDealFile(formData: FormData): Promise<Result> {
   const supabase = await createClient();
   const { data: file } = await supabase
     .from("files")
-    .select("id, deal_id, storage_path")
+    .select("id, deal_id, storage_path, filename, deals!inner(org_id)")
     .eq("id", fileId)
     .maybeSingle();
 
@@ -89,6 +98,17 @@ export async function deleteDealFile(formData: FormData): Promise<Result> {
   await supabase.storage.from(BUCKET).remove([file.storage_path]);
   const { error } = await supabase.from("files").delete().eq("id", fileId);
   if (error) return { ok: false, error: error.message };
+
+  const orgId = (file as unknown as { deals: { org_id: string } }).deals?.org_id;
+  if (orgId) {
+    await logAudit({
+      orgId,
+      action: "removed_file",
+      entityType: "file",
+      entityId: fileId,
+      changes: { deal_id: file.deal_id, filename: file.filename },
+    });
+  }
 
   revalidatePath(`/deals/${file.deal_id}`);
   return { ok: true };

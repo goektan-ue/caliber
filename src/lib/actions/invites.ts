@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit/log";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -67,6 +68,14 @@ export async function createInvite(formData: FormData): Promise<Result> {
     return { ok: false, error: otpError.message };
   }
 
+  await logAudit({
+    orgId,
+    action: "invited",
+    entityType: "invite",
+    entityId: null,
+    changes: { email, role },
+  });
+
   revalidatePath("/settings/members");
   return { ok: true };
 }
@@ -78,10 +87,26 @@ export async function revokeInvite(formData: FormData): Promise<Result> {
   }
 
   const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("pending_invites")
+    .select("org_id, email")
+    .eq("id", inviteId)
+    .maybeSingle();
+
   const { error } = await supabase.from("pending_invites").delete().eq("id", inviteId);
 
   if (error) {
     return { ok: false, error: error.message };
+  }
+
+  if (existing) {
+    await logAudit({
+      orgId: existing.org_id as string,
+      action: "deleted",
+      entityType: "invite",
+      entityId: inviteId,
+      changes: { email: existing.email },
+    });
   }
 
   revalidatePath("/settings/members");
@@ -95,10 +120,26 @@ export async function removeMember(formData: FormData): Promise<Result> {
   }
 
   const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("org_members")
+    .select("org_id, user_id, role")
+    .eq("id", memberId)
+    .maybeSingle();
+
   const { error } = await supabase.from("org_members").delete().eq("id", memberId);
 
   if (error) {
     return { ok: false, error: error.message };
+  }
+
+  if (existing) {
+    await logAudit({
+      orgId: existing.org_id as string,
+      action: "left",
+      entityType: "member",
+      entityId: memberId,
+      changes: { user_id: existing.user_id, role: existing.role },
+    });
   }
 
   revalidatePath("/settings/members");

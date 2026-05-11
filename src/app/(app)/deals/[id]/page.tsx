@@ -93,6 +93,8 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
     { data: rawContacts },
     { data: rawMembers },
     { data: rawHistory },
+    { data: rawFundLinks },
+    { data: rawAvailableFunds },
   ] = await Promise.all([
     supabase
       .from("comments")
@@ -117,6 +119,12 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
       .select("id, event_type, from_value, to_value, actor_id, created_at")
       .eq("deal_id", id)
       .order("created_at", { ascending: true }),
+    supabase.from("deal_funds").select("fund_id, funds!inner(id, name)").eq("deal_id", id),
+    supabase
+      .from("funds")
+      .select("id, name")
+      .eq("org_id", membership.org.id)
+      .order("name", { ascending: true }),
   ]);
 
   const comments = (rawComments ?? []) as CommentRow[];
@@ -136,6 +144,12 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
     actor_id: string | null;
     created_at: string;
   }>;
+
+  type FundRow = { id: string; name: string };
+  const dealFunds = (
+    (rawFundLinks ?? []) as Array<{ fund_id: string; funds: FundRow | FundRow[] }>
+  ).map((row) => (Array.isArray(row.funds) ? row.funds[0] : row.funds));
+  const availableFunds = (rawAvailableFunds ?? []) as FundRow[];
 
   const memberRows = (rawMembers ?? []) as Array<{
     user_id: string;
@@ -196,6 +210,8 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
             sourceType: deal.source_type,
             sourceNotes: deal.source_notes,
           }}
+          dealFunds={dealFunds}
+          availableFunds={availableFunds}
           files={files}
           tags={tags}
           originatorName={originatorName}

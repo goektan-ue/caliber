@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/data/membership";
+import { logAudit } from "@/lib/audit/log";
 import { STAGE_VALUES, type Stage } from "@/lib/constants/stages";
 import {
   NDA_STATUS_VALUES,
@@ -61,6 +62,14 @@ export async function createDeal(formData: FormData): Promise<Result<{ dealId: s
     .single();
 
   if (error || !data) return { ok: false, error: error?.message ?? "Could not create deal." };
+
+  await logAudit({
+    orgId: membership.org.id,
+    action: "created",
+    entityType: "deal",
+    entityId: data.id,
+    changes: { name },
+  });
 
   revalidatePath("/deals");
   return { ok: true, data: { dealId: data.id } };
@@ -249,6 +258,9 @@ export async function bulkUpdateStage(formData: FormData): Promise<Result> {
   const dealIds = dealIdsRaw.split(",").filter(Boolean);
   if (dealIds.length === 0) return { ok: false, error: "No deals selected." };
 
+  const membership = await getCurrentMembership();
+  if (!membership) return { ok: false, error: "Not authenticated." };
+
   const supabase = await createClient();
   const { error } = await supabase
     .from("deals")
@@ -257,7 +269,79 @@ export async function bulkUpdateStage(formData: FormData): Promise<Result> {
 
   if (error) return { ok: false, error: error.message };
 
+  await logAudit({
+    orgId: membership.org.id,
+    action: "stage_changed",
+    entityType: "deal",
+    entityId: null,
+    changes: { stage, deal_ids: dealIds, count: dealIds.length, bulk: true },
+  });
+
   revalidatePath("/deals");
+  return { ok: true };
+}
+
+export async function bulkArchiveDeals(formData: FormData): Promise<Result> {
+  const dealIdsRaw = formData.get("deal_ids") as string | null;
+  if (!dealIdsRaw) return { ok: false, error: "No deals selected." };
+  const dealIds = dealIdsRaw.split(",").filter(Boolean);
+  if (dealIds.length === 0) return { ok: false, error: "No deals selected." };
+
+  const membership = await getCurrentMembership();
+  if (!membership) return { ok: false, error: "Not authenticated." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("deals")
+    .update({ deleted_at: new Date().toISOString() })
+    .in("id", dealIds)
+    .eq("org_id", membership.org.id);
+
+  if (error) return { ok: false, error: error.message };
+
+  await logAudit({
+    orgId: membership.org.id,
+    action: "deleted",
+    entityType: "deal",
+    entityId: null,
+    changes: { deal_ids: dealIds, count: dealIds.length, bulk: true },
+  });
+
+  revalidatePath("/deals");
+  return { ok: true };
+}
+
+export async function setDealFunds(formData: FormData): Promise<Result> {
+  const dealId = formData.get("deal_id") as string | null;
+  const fundIdsRaw = formData.get("fund_ids") as string | null;
+  if (!dealId) return { ok: false, error: "Missing deal id." };
+
+  const fundIds = (fundIdsRaw ?? "").split(",").filter(Boolean);
+
+  const membership = await getCurrentMembership();
+  if (!membership) return { ok: false, error: "Not authenticated." };
+
+  const supabase = await createClient();
+
+  // Replace all fund links for this deal — delete then insert.
+  const { error: delErr } = await supabase.from("deal_funds").delete().eq("deal_id", dealId);
+  if (delErr) return { ok: false, error: delErr.message };
+
+  if (fundIds.length > 0) {
+    const rows = fundIds.map((fid) => ({ deal_id: dealId, fund_id: fid }));
+    const { error: insErr } = await supabase.from("deal_funds").insert(rows);
+    if (insErr) return { ok: false, error: insErr.message };
+  }
+
+  await logAudit({
+    orgId: membership.org.id,
+    action: "updated",
+    entityType: "deal",
+    entityId: dealId,
+    changes: { funds: fundIds },
+  });
+
+  revalidatePath(`/deals/${dealId}`);
   return { ok: true };
 }
 
@@ -266,12 +350,62 @@ export async function softDeleteDeal(formData: FormData): Promise<Result> {
   if (!dealId) return { ok: false, error: "Missing deal id." };
 
   const supabase = await createClient();
+
+  // Read for audit context before the soft-delete.
+  const { data: existing } = await supabase
+    .from("deals")
+    .select("org_id, name")
+    .eq("id", dealId)
+    .maybeSingle();
+
   const { error } = await supabase
     .from("deals")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", dealId);
   if (error) return { ok: false, error: error.message };
 
+  if (existing) {
+    await logAudit({
+      orgId: existing.org_id as string,
+      action: "deleted",
+      entityType: "deal",
+      entityId: dealId,
+      changes: { name: existing.name },
+    });
+  }
+
   revalidatePath("/deals");
+  return { ok: true };
+}
+
+export async function restoreDeal(formData: FormData): Promise<Result> {
+  const dealId = formData.get("deal_id") as string | null;
+  if (!dealId) return { ok: false, error: "Missing deal id." };
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("deals")
+    .select("org_id, name")
+    .eq("id", dealId)
+    .maybeSingle();
+
+  const { error } = await supabase
+    .from("deals")
+    .update({ deleted_at: null, last_activity_at: new Date().toISOString() })
+    .eq("id", dealId);
+  if (error) return { ok: false, error: error.message };
+
+  if (existing) {
+    await logAudit({
+      orgId: existing.org_id as string,
+      action: "restored",
+      entityType: "deal",
+      entityId: dealId,
+      changes: { name: existing.name },
+    });
+  }
+
+  revalidatePath("/deals");
+  revalidatePath("/settings/recycle-bin");
   return { ok: true };
 }

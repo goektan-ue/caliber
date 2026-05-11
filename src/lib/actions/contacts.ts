@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/data/membership";
+import { logAudit } from "@/lib/audit/log";
 import { CONTACT_ROLE_VALUES, type ContactRole } from "@/lib/constants/deal-fields";
 
 type Result<T = undefined> =
@@ -45,6 +46,14 @@ export async function addContact(formData: FormData): Promise<Result<{ contactId
 
   if (error || !data) return { ok: false, error: error?.message ?? "Could not add contact." };
 
+  await logAudit({
+    orgId: membership.org.id,
+    action: "created",
+    entityType: "contact",
+    entityId: data.id,
+    changes: { name, email, deal_id: dealId },
+  });
+
   revalidatePath(`/deals/${dealId}`);
   return { ok: true, data: { contactId: data.id } };
 }
@@ -61,6 +70,12 @@ export async function updateContact(formData: FormData): Promise<Result> {
   if (!contactId || !name) return { ok: false, error: "Contact and name required." };
 
   const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("contacts")
+    .select("org_id")
+    .eq("id", contactId)
+    .maybeSingle();
+
   const { error } = await supabase
     .from("contacts")
     .update({ name, email, title, linkedin_url: linkedinUrl, role })
@@ -68,7 +83,18 @@ export async function updateContact(formData: FormData): Promise<Result> {
 
   if (error) return { ok: false, error: error.message };
 
+  if (existing) {
+    await logAudit({
+      orgId: existing.org_id as string,
+      action: "updated",
+      entityType: "contact",
+      entityId: contactId,
+      changes: { name, email },
+    });
+  }
+
   if (dealId) revalidatePath(`/deals/${dealId}`);
+  revalidatePath(`/contacts/${contactId}`);
   return { ok: true };
 }
 
@@ -78,9 +104,26 @@ export async function removeContact(formData: FormData): Promise<Result> {
   if (!contactId) return { ok: false, error: "Missing contact id." };
 
   const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("contacts")
+    .select("org_id, name")
+    .eq("id", contactId)
+    .maybeSingle();
+
   const { error } = await supabase.from("contacts").delete().eq("id", contactId);
   if (error) return { ok: false, error: error.message };
 
+  if (existing) {
+    await logAudit({
+      orgId: existing.org_id as string,
+      action: "deleted",
+      entityType: "contact",
+      entityId: contactId,
+      changes: { name: existing.name },
+    });
+  }
+
   if (dealId) revalidatePath(`/deals/${dealId}`);
+  revalidatePath("/contacts");
   return { ok: true };
 }
