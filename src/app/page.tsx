@@ -82,7 +82,7 @@ function Hero() {
             </Link>
           </Button>
           <Button variant="outline" size="lg" asChild>
-            <Link href="#how-it-works">See how it works</Link>
+            <Link href="/demo">Try the demo</Link>
           </Button>
         </div>
         <p className="text-muted-foreground mt-6 text-sm">
