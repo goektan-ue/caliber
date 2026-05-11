@@ -24,7 +24,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-full flex-col">
       <DemoBanner />
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Mobile top bar */}
         <header className="bg-background fixed inset-x-0 top-9 z-30 flex h-14 items-center justify-between border-b px-4 md:hidden">
           <span className="text-base font-semibold tracking-tight">Caliber</span>
@@ -42,7 +42,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           className={cn(
             "bg-sidebar text-sidebar-foreground border-sidebar-border flex w-64 shrink-0 flex-col border-r transition-transform",
             "md:relative md:translate-x-0",
-            "fixed inset-y-9 left-0 z-40",
+            "fixed inset-y-9 left-0 z-40 md:inset-y-auto md:h-auto",
             mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
           )}
         >

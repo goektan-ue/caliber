@@ -26,7 +26,7 @@ export function DealsKanban({ deals, userLookup }: Props) {
         return (
           <section
             key={stage.value}
-            className="bg-muted/30 flex w-72 shrink-0 flex-col rounded-lg border"
+            className="bg-muted/30 flex w-64 shrink-0 flex-col rounded-lg border"
           >
             <header className="flex items-center justify-between border-b px-3 py-2.5">
               <span className="text-sm font-semibold">{STAGE_LABEL[stage.value]}</span>

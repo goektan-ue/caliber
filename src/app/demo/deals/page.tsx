@@ -3,6 +3,7 @@ import { Inbox, LayoutGrid, Plus, Table, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { StageBadge } from "@/components/ui/stage-badge";
 import { STAGES, STAGE_LABEL, type Stage } from "@/lib/constants/stages";
 import { DEMO_DEALS, DEMO_USER_LOOKUP } from "@/lib/demo/data";
@@ -11,6 +12,7 @@ import { relativeTime } from "@/lib/utils/date";
 interface SearchParams {
   stage?: string;
   view?: string;
+  q?: string;
 }
 
 export default async function DemoDealsPage({
@@ -21,8 +23,17 @@ export default async function DemoDealsPage({
   const params = await searchParams;
   const stageFilter = params.stage as Stage | undefined;
   const view = params.view === "kanban" ? "kanban" : "table";
+  const query = params.q?.trim() ?? "";
+  const queryLower = query.toLowerCase();
 
-  const filtered = stageFilter ? DEMO_DEALS.filter((d) => d.stage === stageFilter) : DEMO_DEALS;
+  const filtered = DEMO_DEALS.filter((d) => {
+    if (stageFilter && d.stage !== stageFilter) return false;
+    if (queryLower) {
+      const haystack = `${d.name} ${d.description ?? ""}`.toLowerCase();
+      if (!haystack.includes(queryLower)) return false;
+    }
+    return true;
+  });
 
   const counts = STAGES.reduce(
     (acc, s) => {
@@ -96,6 +107,17 @@ export default async function DemoDealsPage({
           />
         ))}
       </div>
+
+      <form className="mt-4">
+        <Input
+          name="q"
+          defaultValue={query}
+          placeholder="Search by deal name or description…"
+          className="max-w-sm"
+        />
+        {stageFilter && <input type="hidden" name="stage" value={stageFilter} />}
+        {view === "kanban" && <input type="hidden" name="view" value="kanban" />}
+      </form>
 
       {view === "kanban" ? <DealsKanban deals={filtered} /> : <DealsTable deals={filtered} />}
     </div>
@@ -193,7 +215,7 @@ function DealsKanban({ deals }: { deals: typeof DEMO_DEALS }) {
         return (
           <section
             key={stage.value}
-            className="bg-muted/30 flex w-72 shrink-0 flex-col rounded-lg border"
+            className="bg-muted/30 flex w-64 shrink-0 flex-col rounded-lg border"
           >
             <header className="flex items-center justify-between border-b px-3 py-2.5">
               <span className="text-sm font-semibold">{STAGE_LABEL[stage.value]}</span>
