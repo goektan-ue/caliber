@@ -34,6 +34,25 @@ export const DEMO_USER_LOOKUP: Record<string, { displayName: string | null; emai
     DEMO_TEAM.map((u) => [u.userId, { displayName: u.displayName, email: u.email }]),
   );
 
+export const DEMO_FUNDS = [
+  { id: "fund-i", name: "Fund I" },
+  { id: "fund-ii", name: "Fund II" },
+  { id: "fund-opp", name: "Opportunity Fund" },
+] as const;
+
+/** Which funds each deal is assigned to (multi-fund support). */
+export const DEMO_DEAL_FUNDS: Record<string, string[]> = {
+  "deal-solstice": ["fund-ii"],
+  "deal-nodal": ["fund-i", "fund-ii"],
+  "deal-halo": ["fund-i"],
+  "deal-cypher": ["fund-ii", "fund-opp"],
+  "deal-onyx": ["fund-i"],
+  "deal-pivot": ["fund-ii", "fund-opp"],
+  "deal-cobalt": ["fund-opp"],
+  "deal-atrium": ["fund-i"],
+  "deal-apex": [],
+};
+
 export interface DemoContact {
   id: string;
   name: string;
@@ -725,4 +744,91 @@ export function getAllDemoContacts() {
 
 export function getDemoContact(id: string): DemoContact | undefined {
   return getAllDemoContacts().find((c) => c.id === id);
+}
+
+export interface DemoActivityEvent {
+  kind: string;
+  event_id: string;
+  deal_id: string | null;
+  deal_name: string | null;
+  actor_id: string | null;
+  summary: string;
+  detail: string | null;
+  from_value: string | null;
+  to_value: string | null;
+  created_at: string;
+}
+
+/**
+ * Reconstructs a unified activity feed across all demo deals — stage changes,
+ * comments, files, inbound emails. Sorted by recency. Mirrors the shape of the
+ * activity_feed Postgres RPC so the same UI component renders both.
+ */
+export function getDemoActivityFeed(actorId?: string | null): DemoActivityEvent[] {
+  const events: DemoActivityEvent[] = [];
+
+  for (const d of DEMO_DEALS) {
+    for (const h of d.history) {
+      if (h.event_type !== "stage_change") continue;
+      events.push({
+        kind: "stage_change",
+        event_id: `h-${h.id}`,
+        deal_id: d.id,
+        deal_name: d.name,
+        actor_id: h.actor_id,
+        summary: "changed stage",
+        detail: null,
+        from_value: h.from_value,
+        to_value: h.to_value,
+        created_at: h.created_at,
+      });
+    }
+    for (const c of d.comments) {
+      events.push({
+        kind: c.author_type === "ai" ? "ai_comment" : "comment",
+        event_id: `cm-${c.id}`,
+        deal_id: d.id,
+        deal_name: d.name,
+        actor_id: c.author_id,
+        summary: c.author_type === "ai" ? "added an AI memo" : "added a comment",
+        detail: c.body_md.slice(0, 280),
+        from_value: null,
+        to_value: null,
+        created_at: c.created_at,
+      });
+    }
+    for (const f of d.files) {
+      events.push({
+        kind: "file_upload",
+        event_id: `fl-${f.id}`,
+        deal_id: d.id,
+        deal_name: d.name,
+        actor_id: d.owner_id,
+        summary: `uploaded ${f.filename}`,
+        detail: null,
+        from_value: null,
+        to_value: null,
+        created_at: f.created_at,
+      });
+    }
+    for (const m of d.mails) {
+      events.push({
+        kind: "email_in",
+        event_id: `m-${m.id}`,
+        deal_id: d.id,
+        deal_name: d.name,
+        actor_id: null,
+        summary: `email from ${m.from_address}`,
+        detail: m.subject ?? m.body_text.slice(0, 280),
+        from_value: null,
+        to_value: null,
+        created_at: m.received_at,
+      });
+    }
+  }
+
+  events.sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+  if (actorId) return events.filter((e) => e.actor_id === actorId);
+  return events;
 }

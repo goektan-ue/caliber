@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Inbox, LogOut, Menu, X, Users, BarChart3, Settings } from "lucide-react";
+import { Activity, Inbox, LogOut, Menu, X, Users, BarChart3, Settings } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { DEMO_ORG, DEMO_USER } from "@/lib/demo/data";
 const NAV = [
   { href: "/demo/deals", label: "Deals", icon: Inbox },
   { href: "/demo/contacts", label: "Contacts", icon: Users },
+  { href: "/demo/activity", label: "Activity", icon: Activity },
   { href: "/demo/reports", label: "Reports", icon: BarChart3 },
   { href: "/demo/settings", label: "Settings", icon: Settings },
 ] as const;

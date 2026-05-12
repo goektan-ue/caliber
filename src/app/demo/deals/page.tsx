@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Inbox, LayoutGrid, Plus, Table, Upload } from "lucide-react";
+import { Bookmark, Globe, Inbox, LayoutGrid, Lock, Plus, Table, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -112,6 +112,16 @@ export default async function DemoDealsPage({
         ))}
       </div>
 
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="text-muted-foreground flex items-center gap-1 text-xs">
+          <Bookmark className="size-3" />
+          Views:
+        </span>
+        <SavedViewPill href="/demo/deals?stage=lead" label="Fresh leads" shared />
+        <SavedViewPill href="/demo/deals?stage=due_diligence" label="My DD pipeline" />
+        <SavedViewPill href="/demo/deals?view=kanban" label="Team Kanban" shared />
+      </div>
+
       <form className="mt-4">
         <Input
           name="q"
@@ -125,6 +135,22 @@ export default async function DemoDealsPage({
 
       {view === "kanban" ? <DealsKanban deals={filtered} /> : <DealsTable deals={filtered} />}
     </div>
+  );
+}
+
+function SavedViewPill({ href, label, shared }: { href: string; label: string; shared?: boolean }) {
+  return (
+    <Link
+      href={href}
+      className="bg-muted/50 hover:bg-muted text-foreground inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs transition-colors"
+    >
+      {shared ? (
+        <Globe className="text-muted-foreground size-2.5" />
+      ) : (
+        <Lock className="text-muted-foreground size-2.5" />
+      )}
+      {label}
+    </Link>
   );
 }
 

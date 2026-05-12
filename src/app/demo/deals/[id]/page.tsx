@@ -4,11 +4,13 @@ import {
   ArrowLeft,
   ArrowRight,
   Bot,
+  Check,
   Clock,
   ExternalLink,
   FileText,
   MessageSquare,
   Sparkles,
+  Wallet,
 } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -24,7 +26,7 @@ import {
   type ContactRole,
   type SourceType,
 } from "@/lib/constants/deal-fields";
-import { getDemoDeal, DEMO_USER_LOOKUP } from "@/lib/demo/data";
+import { getDemoDeal, DEMO_USER_LOOKUP, DEMO_FUNDS, DEMO_DEAL_FUNDS } from "@/lib/demo/data";
 import { formatDate, relativeTime } from "@/lib/utils/date";
 
 export default async function DemoDealDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -36,6 +38,8 @@ export default async function DemoDealDetail({ params }: { params: Promise<{ id:
   const ndaLabel = NDA_STATUSES.find((n) => n.value === deal.nda_status)?.label;
   const priorityLabel = PRIORITIES.find((p) => p.value === deal.priority)?.label;
   const sourceLabel = deal.source_type ? SOURCE_LABEL[deal.source_type as SourceType] : null;
+
+  const selectedFundIds = new Set(DEMO_DEAL_FUNDS[deal.id] ?? []);
 
   // Build unified activity timeline.
   const activity = [
@@ -123,6 +127,30 @@ export default async function DemoDealDetail({ params }: { params: Promise<{ id:
               </dl>
             </section>
           )}
+
+          <section>
+            <h2 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+              Funds
+            </h2>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {DEMO_FUNDS.map((fund) => {
+                const isSelected = selectedFundIds.has(fund.id);
+                return (
+                  <Button
+                    key={fund.id}
+                    type="button"
+                    variant={isSelected ? "default" : "outline"}
+                    size="sm"
+                    disabled
+                    className="h-7 gap-1 px-2.5 text-xs"
+                  >
+                    {isSelected ? <Check className="size-3" /> : <Wallet className="size-3" />}
+                    {fund.name}
+                  </Button>
+                );
+              })}
+            </div>
+          </section>
 
           {deal.tags.length > 0 && (
             <section>
