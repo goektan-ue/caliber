@@ -80,7 +80,7 @@ export default async function ReportsPage() {
     .reduce((acc, d) => acc + (d.deal_size_usd ?? 0), 0);
 
   return (
-    <div className="container mx-auto max-w-6xl px-8 py-10">
+    <div className="container mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
       <header>
         <h1 className="text-3xl font-semibold tracking-tight">Reports</h1>
         <p className="text-muted-foreground mt-1 text-sm">

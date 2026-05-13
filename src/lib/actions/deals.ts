@@ -16,6 +16,7 @@ import {
 } from "@/lib/constants/deal-fields";
 import { runMemoGeneration } from "@/lib/ai/memo";
 import { enrichFromWebsite } from "@/lib/ai/enrich";
+import { persistThesisFit, scoreDealAgainstThesis } from "@/lib/ai/thesis-fit";
 
 type Result<T = undefined> =
   | (T extends undefined ? { ok: true } : { ok: true; data: T })
@@ -71,8 +72,33 @@ export async function createDeal(formData: FormData): Promise<Result<{ dealId: s
     changes: { name },
   });
 
+  // Fire-and-forget: score the new deal against the firm's thesis.
+  void scoreDealAgainstThesis(membership.org.id, data.id)
+    .then((result) => (result ? persistThesisFit(data.id, result) : null))
+    .catch((err) => console.error("[thesis-fit] background scoring failed:", err));
+
   revalidatePath("/deals");
   return { ok: true, data: { dealId: data.id } };
+}
+
+export async function rescoreThesisFit(formData: FormData): Promise<Result> {
+  const dealId = formData.get("deal_id") as string | null;
+  if (!dealId) return { ok: false, error: "Missing deal id." };
+
+  const membership = await getCurrentMembership();
+  if (!membership) return { ok: false, error: "Not authenticated." };
+
+  const result = await scoreDealAgainstThesis(membership.org.id, dealId);
+  if (!result) {
+    return {
+      ok: false,
+      error: "Could not score — set a firm thesis in Organization settings and an Anthropic key.",
+    };
+  }
+  await persistThesisFit(dealId, result);
+  revalidatePath(`/deals/${dealId}`);
+  revalidatePath("/deals");
+  return { ok: true };
 }
 
 export async function updateDealStage(formData: FormData): Promise<Result> {

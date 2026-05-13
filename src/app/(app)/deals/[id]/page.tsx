@@ -32,6 +32,9 @@ interface DealRow {
   source_notes: string | null;
   created_at: string;
   last_activity_at: string;
+  thesis_fit_score: number | null;
+  thesis_fit_explanation: string | null;
+  thesis_scored_at: string | null;
 }
 
 interface CommentRow {
@@ -76,7 +79,7 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
   const { data: deal } = await supabase
     .from("deals")
     .select(
-      "id, org_id, name, description, website, country, stage, status, owner_id, priority, sector, round, deal_size_usd, nda_status, source_type, source_notes, created_at, last_activity_at",
+      "id, org_id, name, description, website, country, stage, status, owner_id, priority, sector, round, deal_size_usd, nda_status, source_type, source_notes, created_at, last_activity_at, thesis_fit_score, thesis_fit_explanation, thesis_scored_at",
     )
     .eq("id", id)
     .is("deleted_at", null)
@@ -172,7 +175,7 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
   const originatorName = owner ? (owner.displayName ?? owner.email) : null;
 
   return (
-    <div className="container mx-auto max-w-6xl px-8 py-10">
+    <div className="container mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
       <div className="flex items-start justify-between">
         <Link
           href="/deals"
@@ -215,6 +218,9 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
           files={files}
           tags={tags}
           originatorName={originatorName}
+          thesisFitScore={deal.thesis_fit_score}
+          thesisFitExplanation={deal.thesis_fit_explanation}
+          thesisScoredAt={deal.thesis_scored_at}
         />
 
         <div className="space-y-12">

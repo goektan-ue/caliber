@@ -107,6 +107,25 @@ export async function signOut() {
   redirect("/sign-in");
 }
 
+/**
+ * Start a Google OAuth sign-in. Returns the authorize URL — the caller does
+ * the redirect from the client so we keep the action stateless. Requires the
+ * Google provider enabled in the Supabase project's auth settings.
+ */
+export async function signInWithGoogle(): Promise<ActionResult<{ url: string }>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${getSiteUrl()}/auth/callback`,
+    },
+  });
+  if (error || !data?.url) {
+    return { ok: false, error: error?.message ?? "Could not start Google sign-in." };
+  }
+  return { ok: true, data: { url: data.url } };
+}
+
 export async function requestPasswordReset(formData: FormData): Promise<ActionResult> {
   const email = (formData.get("email") as string | null)?.trim();
   if (!email) return { ok: false, error: "Email is required." };

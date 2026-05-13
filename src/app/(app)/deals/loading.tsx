@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function DealsLoading() {
   return (
-    <div className="container mx-auto max-w-7xl px-8 py-10">
+    <div className="container mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-10">
       <div className="flex items-center justify-between">
         <div className="space-y-2">
           <Skeleton className="h-9 w-32" />

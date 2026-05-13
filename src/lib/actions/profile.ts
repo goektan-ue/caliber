@@ -3,8 +3,11 @@
 import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentMembership } from "@/lib/data/membership";
 
-type Result = { ok: true } | { ok: false; error: string };
+type Result<T = undefined> =
+  | (T extends undefined ? { ok: true } : { ok: true; data: T })
+  | { ok: false; error: string };
 
 /**
  * Update the calling user's display name (auth metadata) and the matching
@@ -51,4 +54,20 @@ export async function updatePassword(formData: FormData): Promise<Result> {
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { ok: false, error: error.message };
   return { ok: true };
+}
+
+/**
+ * GDPR Art. 20 — return everything the calling user has authored in this org
+ * as a JSON blob. The page wraps it in a downloadable file.
+ */
+export async function exportMyData(): Promise<Result<{ json: string }>> {
+  const membership = await getCurrentMembership();
+  if (!membership) return { ok: false, error: "Not authenticated." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("export_user_data", {
+    p_org_id: membership.org.id,
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: { json: JSON.stringify(data, null, 2) } };
 }

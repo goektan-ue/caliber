@@ -158,3 +158,21 @@ export async function acceptInvite(token: string): Promise<Result> {
   }
   return { ok: true };
 }
+
+/**
+ * GDPR Art. 17 — anonymise a user's authored content and remove them from the
+ * org. Only admins can call this. The audit log entry of the removal is
+ * retained as a forensic record without PII.
+ */
+export async function forgetUser(formData: FormData): Promise<Result> {
+  const orgId = formData.get("org_id") as string | null;
+  const userId = formData.get("user_id") as string | null;
+  if (!orgId || !userId) return { ok: false, error: "Missing org or user id." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("forget_user", { p_org_id: orgId, p_user_id: userId });
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/settings/members");
+  return { ok: true };
+}

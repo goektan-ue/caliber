@@ -4,7 +4,7 @@ import { NewDealForm } from "./new-deal-form";
 
 export default function NewDealPage() {
   return (
-    <div className="container mx-auto max-w-2xl px-8 py-10">
+    <div className="container mx-auto max-w-2xl px-4 py-6 md:px-8 md:py-10">
       <Link href="/deals" className="text-muted-foreground hover:text-foreground text-sm">
         ← Back to deals
       </Link>

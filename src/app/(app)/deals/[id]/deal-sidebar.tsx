@@ -5,6 +5,7 @@ import { MemoButton } from "./memo-button";
 import { SourceCard } from "./source-card";
 import { SupportingInfoCard } from "./supporting-info-card";
 import { TagsSection } from "./tags-section";
+import { ThesisFitCard } from "./thesis-fit-card";
 
 interface Props {
   deal: {
@@ -33,6 +34,9 @@ interface Props {
   dealFunds: Array<{ id: string; name: string }>;
   availableFunds: Array<{ id: string; name: string }>;
   originatorName: string | null;
+  thesisFitScore: number | null;
+  thesisFitExplanation: string | null;
+  thesisScoredAt: string | null;
 }
 
 export function DealSidebar({
@@ -42,6 +46,9 @@ export function DealSidebar({
   dealFunds,
   availableFunds,
   originatorName,
+  thesisFitScore,
+  thesisFitExplanation,
+  thesisScoredAt,
 }: Props) {
   return (
     <aside className="space-y-8">
@@ -67,6 +74,13 @@ export function DealSidebar({
         sourceType={deal.sourceType}
         sourceNotes={deal.sourceNotes}
         originatorName={originatorName}
+      />
+
+      <ThesisFitCard
+        dealId={deal.id}
+        score={thesisFitScore}
+        explanation={thesisFitExplanation}
+        scoredAt={thesisScoredAt}
       />
 
       <section>

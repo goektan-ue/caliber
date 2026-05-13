@@ -18,9 +18,32 @@ export const metadata: Metadata = {
   title: "Caliber",
   description: "AI-first dealflow management for VCs and PE firms.",
   manifest: "/manifest.webmanifest",
-  icons: {
-    icon: "/icon.svg",
+  applicationName: "Caliber",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Caliber",
   },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon.svg", sizes: "any" },
+    ],
+    apple: [{ url: "/icon.svg" }],
+  },
+};
+
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafaf9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
 };
 
 export default function RootLayout({

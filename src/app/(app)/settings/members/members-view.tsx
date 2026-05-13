@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 
-import { createInvite, removeMember, revokeInvite } from "@/lib/actions/invites";
+import { createInvite, forgetUser, removeMember, revokeInvite } from "@/lib/actions/invites";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +60,7 @@ export function MembersView({ orgId, currentUserId, isAdmin, members, invites }:
           {members.map((m) => (
             <MemberRow
               key={m.id}
+              orgId={orgId}
               member={m}
               isSelf={m.userId === currentUserId}
               canRemove={isAdmin && m.userId !== currentUserId}
@@ -145,10 +146,12 @@ function InviteForm({ orgId }: { orgId: string }) {
 }
 
 function MemberRow({
+  orgId,
   member,
   isSelf,
   canRemove,
 }: {
+  orgId: string;
   member: Member;
   isSelf: boolean;
   canRemove: boolean;
@@ -161,6 +164,21 @@ function MemberRow({
     formData.set("member_id", member.id);
     startTransition(async () => {
       await removeMember(formData);
+    });
+  }
+
+  function handleForget() {
+    if (
+      !confirm(
+        `Permanently anonymise ${member.email}'s authored content (comments, deals, files) and remove them from the org? This is irreversible. Use for GDPR erasure requests.`,
+      )
+    )
+      return;
+    const formData = new FormData();
+    formData.set("org_id", orgId);
+    formData.set("user_id", member.userId);
+    startTransition(async () => {
+      await forgetUser(formData);
     });
   }
 
@@ -179,15 +197,28 @@ function MemberRow({
       <div className="flex items-center gap-3">
         <span className="text-muted-foreground text-xs capitalize">{member.role}</span>
         {canRemove && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleRemove}
-            disabled={isPending}
-          >
-            Remove
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleRemove}
+              disabled={isPending}
+            >
+              Remove
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleForget}
+              disabled={isPending}
+              className="text-destructive hover:text-destructive"
+              title="GDPR Art. 17 erasure — anonymises authored content and removes the member"
+            >
+              Forget
+            </Button>
+          </>
         )}
       </div>
     </div>

@@ -166,7 +166,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
     );
 
   return (
-    <div className="container mx-auto max-w-5xl px-8 py-10">
+    <div className="container mx-auto max-w-5xl px-4 py-6 md:px-8 md:py-10">
       <Link
         href="/contacts"
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"

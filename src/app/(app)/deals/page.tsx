@@ -116,7 +116,9 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
   return (
     <div
       className={
-        view === "kanban" ? "mx-auto w-full px-8 py-10" : "container mx-auto max-w-7xl px-8 py-10"
+        view === "kanban"
+          ? "mx-auto w-full px-4 py-6 md:px-8 md:py-10"
+          : "container mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-10"
       }
     >
       <header className="flex flex-wrap items-center justify-between gap-3">

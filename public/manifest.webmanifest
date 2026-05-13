@@ -3,15 +3,41 @@
   "short_name": "Caliber",
   "description": "AI-first dealflow management for VCs and PE firms.",
   "start_url": "/deals",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#fafaf9",
+  "orientation": "portrait-primary",
+  "background_color": "#0a0a0a",
   "theme_color": "#0a0a0a",
+  "categories": ["productivity", "business", "finance"],
   "icons": [
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Deals",
+      "url": "/deals",
+      "description": "Open your deal pipeline"
+    },
+    {
+      "name": "Activity",
+      "url": "/activity",
+      "description": "See recent team activity"
+    },
+    {
+      "name": "Contacts",
+      "url": "/contacts",
+      "description": "Browse contacts"
     }
   ]
 }
