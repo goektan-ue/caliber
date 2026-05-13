@@ -6,6 +6,7 @@ import { Activity, Inbox, LogOut, Menu, X, Users, BarChart3, Settings } from "lu
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { DemoChatWidget } from "@/components/demo-chat-widget";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { DEMO_ORG, DEMO_USER } from "@/lib/demo/data";
@@ -108,6 +109,8 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
 
         <main className="min-w-0 flex-1 overflow-auto pt-14 md:pt-0">{children}</main>
       </div>
+
+      <DemoChatWidget />
     </div>
   );
 }

@@ -6,11 +6,26 @@
  * the supabase client — Claude never sees a row it shouldn't.
  */
 
-import type { Tool } from "@anthropic-ai/sdk/resources/messages";
+import type {
+  Base64PDFSource,
+  DocumentBlockParam,
+  Tool,
+} from "@anthropic-ai/sdk/resources/messages";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { STAGE_LABEL, STAGE_VALUES, type Stage } from "@/lib/constants/stages";
 import { logAudit } from "@/lib/audit/log";
+
+/**
+ * Tool execution can either return plain text (most tools) or text plus a list
+ * of document blocks (e.g. read_pdf returns the actual PDF inline so the model
+ * can read it). The route handler folds documents into the user message that
+ * carries the tool_result.
+ */
+export interface ToolExecutionResult {
+  text: string;
+  documents?: DocumentBlockParam[];
+}
 
 export const TOOLS: Tool[] = [
   {
@@ -117,6 +132,16 @@ export const TOOLS: Tool[] = [
       required: ["deal_id", "stage"],
     },
   },
+  {
+    name: "read_pdf",
+    description:
+      "Load a PDF file (pitch deck, term sheet, supporting doc) into the conversation so you can read its contents directly. Use when the user asks about something inside a deck, or when you need to verify a claim. Get the file_id from get_deal first. Only works on PDFs.",
+    input_schema: {
+      type: "object",
+      properties: { file_id: { type: "string" } },
+      required: ["file_id"],
+    },
+  },
 ];
 
 interface ToolContext {
@@ -133,34 +158,40 @@ export async function executeTool(
   name: string,
   rawInput: unknown,
   ctx: ToolContext,
-): Promise<string> {
+): Promise<ToolExecutionResult> {
   try {
     const input = (rawInput ?? {}) as Record<string, unknown>;
     switch (name) {
       case "search_deals":
-        return JSON.stringify(await searchDeals(input, ctx));
+        return text(await searchDeals(input, ctx));
       case "list_deals_by_stage":
-        return JSON.stringify(await listDealsByStage(input, ctx));
+        return text(await listDealsByStage(input, ctx));
       case "get_deal":
-        return JSON.stringify(await getDeal(input, ctx));
+        return text(await getDeal(input, ctx));
       case "search_contacts":
-        return JSON.stringify(await searchContacts(input, ctx));
+        return text(await searchContacts(input, ctx));
       case "get_contact":
-        return JSON.stringify(await getContact(input, ctx));
+        return text(await getContact(input, ctx));
       case "recent_activity":
-        return JSON.stringify(await recentActivity(input, ctx));
+        return text(await recentActivity(input, ctx));
       case "get_pipeline_stats":
-        return JSON.stringify(await pipelineStats(ctx));
+        return text(await pipelineStats(ctx));
       case "add_comment":
-        return JSON.stringify(await addComment(input, ctx));
+        return text(await addComment(input, ctx));
       case "update_deal_stage":
-        return JSON.stringify(await updateDealStage(input, ctx));
+        return text(await updateDealStage(input, ctx));
+      case "read_pdf":
+        return await readPdf(input, ctx);
       default:
-        return JSON.stringify({ error: `Unknown tool: ${name}` });
+        return text({ error: `Unknown tool: ${name}` });
     }
   } catch (err) {
-    return JSON.stringify({ error: err instanceof Error ? err.message : String(err) });
+    return text({ error: err instanceof Error ? err.message : String(err) });
   }
+}
+
+function text(payload: unknown): ToolExecutionResult {
+  return { text: JSON.stringify(payload) };
 }
 
 // -----------------------------------------------------------------------------
@@ -416,5 +447,87 @@ async function updateDealStage(input: Record<string, unknown>, ctx: ToolContext)
     deal_name: deal.name,
     from_stage: STAGE_LABEL[fromStage as Stage],
     to_stage: STAGE_LABEL[stage],
+  };
+}
+
+/**
+ * Anthropic accepts PDFs up to 32 MB. We refuse anything larger up-front so the
+ * model gets a clean error instead of a vague API failure.
+ */
+const MAX_PDF_SIZE_BYTES = 30 * 1024 * 1024;
+
+async function readPdf(
+  input: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolExecutionResult> {
+  const fileId = String(input.file_id ?? "");
+  if (!fileId) return { text: JSON.stringify({ error: "file_id required" }) };
+
+  const supabase = createAdminClient();
+  const { data: file } = await supabase
+    .from("files")
+    .select("id, filename, storage_path, mime_type, size_bytes, deals!inner(org_id)")
+    .eq("id", fileId)
+    .maybeSingle();
+
+  if (!file) return { text: JSON.stringify({ error: "File not found" }) };
+
+  const joined = file as unknown as { deals: { org_id: string } | { org_id: string }[] };
+  const orgId = Array.isArray(joined.deals) ? joined.deals[0]?.org_id : joined.deals?.org_id;
+  if (orgId !== ctx.orgId) return { text: JSON.stringify({ error: "Not authorized" }) };
+
+  const mime = (file.mime_type ?? "").toLowerCase();
+  const isPdf = mime.includes("pdf") || (file.filename ?? "").toLowerCase().endsWith(".pdf");
+  if (!isPdf) {
+    return {
+      text: JSON.stringify({
+        error: "Not a PDF",
+        filename: file.filename,
+        mime_type: file.mime_type,
+      }),
+    };
+  }
+
+  if (file.size_bytes && file.size_bytes > MAX_PDF_SIZE_BYTES) {
+    return {
+      text: JSON.stringify({
+        error: "PDF too large (max 30 MB).",
+        filename: file.filename,
+        size_bytes: file.size_bytes,
+      }),
+    };
+  }
+
+  const { data: blob, error } = await supabase.storage
+    .from("deal-files")
+    .download(file.storage_path);
+  if (error || !blob) {
+    return { text: JSON.stringify({ error: `Storage download failed: ${error?.message}` }) };
+  }
+
+  const buffer = Buffer.from(await blob.arrayBuffer());
+  const base64 = buffer.toString("base64");
+
+  const source: Base64PDFSource = {
+    type: "base64",
+    media_type: "application/pdf",
+    data: base64,
+  };
+
+  return {
+    text: JSON.stringify({
+      ok: true,
+      filename: file.filename,
+      size_kb: Math.round(buffer.byteLength / 1024),
+      note: "PDF contents are attached to this message — read the document block to see what's inside.",
+    }),
+    documents: [
+      {
+        type: "document",
+        source,
+        title: file.filename,
+        cache_control: { type: "ephemeral" },
+      },
+    ],
   };
 }

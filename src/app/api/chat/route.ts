@@ -1,5 +1,9 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { MessageParam, ToolResultBlockParam } from "@anthropic-ai/sdk/resources/messages";
+import type {
+  DocumentBlockParam,
+  MessageParam,
+  ToolResultBlockParam,
+} from "@anthropic-ai/sdk/resources/messages";
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/data/membership";
@@ -126,19 +130,22 @@ export async function POST(request: Request) {
               });
             }
 
-            const toolResults: ToolResultBlockParam[] = [];
+            const userContent: Array<ToolResultBlockParam | DocumentBlockParam> = [];
             for (const block of toolUseBlocks) {
               const result = await executeTool(block.name, block.input, ctx);
               write({ type: "tool_result", id: block.id, name: block.name });
-              toolResults.push({
+              userContent.push({
                 type: "tool_result",
                 tool_use_id: block.id,
-                content: result,
+                content: result.text,
               });
+              if (result.documents) {
+                for (const doc of result.documents) userContent.push(doc);
+              }
             }
 
             conversation.push({ role: "assistant", content: final.content });
-            conversation.push({ role: "user", content: toolResults });
+            conversation.push({ role: "user", content: userContent });
             continue; // next iteration
           }
 
