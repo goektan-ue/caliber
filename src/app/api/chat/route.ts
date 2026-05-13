@@ -1,3 +1,6 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import type { MessageParam, ToolResultBlockParam } from "@anthropic-ai/sdk/resources/messages";
+
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/data/membership";
 import {
@@ -6,24 +9,34 @@ import {
   estimateCostUsd,
   getOrgAnthropicKey,
 } from "@/lib/ai/anthropic";
-import { buildOrgContext } from "@/lib/ai/chat-context";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { TOOLS, executeTool } from "@/lib/ai/tools";
 
 interface ChatRequestBody {
   messages: Array<{ role: "user" | "assistant"; content: string }>;
 }
 
-const SYSTEM_TEMPLATE = (description: string | null, thesis: string | null, context: string) => `\
-You are Caliber, an in-app assistant for a venture capital firm. Answer the user's
-questions about their deal pipeline using the context below. Be concise and
-specific — quote deal names, stages, and key facts directly. If the answer
-isn't in the context, say so plainly.
+const MAX_AGENT_ITERATIONS = 8;
+
+const SYSTEM_TEMPLATE = (description: string | null, thesis: string | null) => `\
+You are Caliber, an in-app AI assistant for a venture capital firm. You help
+the team triage their pipeline, dig into individual deals, and make small
+updates when asked.
+
+You have tools that let you search and read the firm's data: deals, contacts,
+recent activity, files, emails. Use them aggressively — never guess or fabricate
+deal names, stages, or owners. If you don't have a piece of information, call
+the right tool to fetch it.
+
+Two of your tools also write: add_comment and update_deal_stage. Only use them
+when the user clearly asked for that action ('add a comment that…', 'move X to
+qualified'). After a write, confirm what you did in your reply.
+
+Style: concise, specific, no marketing fluff. Quote deal names, owners, and
+stages verbatim. Use markdown lists when summarizing several items.
 
 Firm description: ${description || "Not provided."}
-Investment thesis: ${thesis || "Not provided."}
-
-# Context
-${context}`;
+Investment thesis: ${thesis || "Not provided."}`;
 
 export async function POST(request: Request) {
   const membership = await getCurrentMembership();
@@ -57,47 +70,94 @@ export async function POST(request: Request) {
     .eq("id", membership.org.id)
     .maybeSingle();
 
-  const context = await buildOrgContext(membership.org.id);
-  const systemPrompt = SYSTEM_TEMPLATE(org?.description ?? null, org?.thesis ?? null, context);
-
+  const systemPrompt = SYSTEM_TEMPLATE(org?.description ?? null, org?.thesis ?? null);
   const client = createAnthropicClient(apiKey);
+  const ctx = { orgId: membership.org.id, userId: membership.user.id };
+
+  // Seed the conversation with the client-supplied messages.
+  const conversation: MessageParam[] = body.messages.map((m) => ({
+    role: m.role,
+    content: m.content,
+  }));
 
   const stream = new ReadableStream({
     async start(controller) {
       const encoder = new TextEncoder();
-      let inputTokens = 0;
-      let outputTokens = 0;
+      let totalInputTokens = 0;
+      let totalOutputTokens = 0;
+
+      function write(obj: Record<string, unknown>) {
+        controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
+      }
 
       try {
-        const response = client.messages.stream({
-          model: DEFAULT_MODEL,
-          max_tokens: 1024,
-          system: [
-            {
-              type: "text",
-              text: systemPrompt,
-              cache_control: { type: "ephemeral" },
-            },
-          ],
-          messages: body.messages,
-        });
+        for (let i = 0; i < MAX_AGENT_ITERATIONS; i++) {
+          const response = client.messages.stream({
+            model: DEFAULT_MODEL,
+            max_tokens: 4096,
+            tools: TOOLS,
+            system: [{ type: "text", text: systemPrompt, cache_control: { type: "ephemeral" } }],
+            messages: conversation,
+          });
 
-        for await (const event of response) {
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-            controller.enqueue(encoder.encode(event.delta.text));
+          for await (const event of response) {
+            if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+              write({ type: "text", content: event.delta.text });
+            }
           }
+
+          const final: Anthropic.Message = await response.finalMessage();
+          totalInputTokens += final.usage.input_tokens;
+          totalOutputTokens += final.usage.output_tokens;
+
+          // If the model stopped because it wants to call tools, surface that
+          // to the client and run them, then loop.
+          if (final.stop_reason === "tool_use") {
+            const toolUseBlocks = final.content.filter(
+              (b): b is Extract<typeof b, { type: "tool_use" }> => b.type === "tool_use",
+            );
+
+            for (const block of toolUseBlocks) {
+              write({
+                type: "tool_call",
+                id: block.id,
+                name: block.name,
+                input: block.input,
+              });
+            }
+
+            const toolResults: ToolResultBlockParam[] = [];
+            for (const block of toolUseBlocks) {
+              const result = await executeTool(block.name, block.input, ctx);
+              write({ type: "tool_result", id: block.id, name: block.name });
+              toolResults.push({
+                type: "tool_result",
+                tool_use_id: block.id,
+                content: result,
+              });
+            }
+
+            conversation.push({ role: "assistant", content: final.content });
+            conversation.push({ role: "user", content: toolResults });
+            continue; // next iteration
+          }
+
+          // end_turn or any other terminal reason → stop the loop.
+          break;
         }
 
-        const final = await response.finalMessage();
-        inputTokens = final.usage.input_tokens;
-        outputTokens = final.usage.output_tokens;
+        write({
+          type: "done",
+          input_tokens: totalInputTokens,
+          output_tokens: totalOutputTokens,
+          cost_usd: estimateCostUsd(totalInputTokens, totalOutputTokens),
+        });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        controller.enqueue(encoder.encode(`\n\n[error: ${msg}]`));
+        write({ type: "error", message: msg });
       } finally {
         controller.close();
 
-        // Audit asynchronously — we don't block the stream close on it.
         const admin = createAdminClient();
         admin
           .from("ai_runs")
@@ -105,9 +165,9 @@ export async function POST(request: Request) {
             org_id: membership.org.id,
             kind: "chatbot",
             model: DEFAULT_MODEL,
-            input_tokens: inputTokens,
-            output_tokens: outputTokens,
-            cost_estimate_usd: estimateCostUsd(inputTokens, outputTokens),
+            input_tokens: totalInputTokens,
+            output_tokens: totalOutputTokens,
+            cost_estimate_usd: estimateCostUsd(totalInputTokens, totalOutputTokens),
           })
           .then(() => {});
       }
@@ -115,6 +175,6 @@ export async function POST(request: Request) {
   });
 
   return new Response(stream, {
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8" },
   });
 }
