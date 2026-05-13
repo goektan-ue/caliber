@@ -257,7 +257,7 @@ function ToolCallChip({ call }: { call: ToolCallMessage }) {
 }
 
 function describeToolCall(name: string, input: Record<string, unknown>): string {
-  if (name === "search_deals" || name === "search_contacts") {
+  if (name === "search_deals" || name === "search_contacts" || name === "search_documents") {
     return input.query ? `"${input.query}"` : "";
   }
   if (name === "list_deals_by_stage") {
@@ -275,6 +275,9 @@ function describeToolCall(name: string, input: Record<string, unknown>): string 
   }
   if (name === "update_deal_stage") {
     return `${input.deal_id} → ${input.stage}`;
+  }
+  if (name === "read_pdf") {
+    return String(input.file_id ?? "");
   }
   return "";
 }

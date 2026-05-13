@@ -15,6 +15,7 @@ import type {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { STAGE_LABEL, STAGE_VALUES, type Stage } from "@/lib/constants/stages";
 import { logAudit } from "@/lib/audit/log";
+import { embed, isVoyageConfigured } from "@/lib/ai/embeddings";
 
 /**
  * Tool execution can either return plain text (most tools) or text plus a list
@@ -135,11 +136,25 @@ export const TOOLS: Tool[] = [
   {
     name: "read_pdf",
     description:
-      "Load a PDF file (pitch deck, term sheet, supporting doc) into the conversation so you can read its contents directly. Use when the user asks about something inside a deck, or when you need to verify a claim. Get the file_id from get_deal first. Only works on PDFs.",
+      "Load a PDF file (pitch deck, term sheet, supporting doc) into the conversation so you can read its contents directly. Use when the user asks you to *read* a specific deck, or when you need to see charts/layouts/tables. Get the file_id from get_deal first. Only works on PDFs. Costs more than search_documents — prefer search_documents for broad questions across many decks.",
     input_schema: {
       type: "object",
       properties: { file_id: { type: "string" } },
       required: ["file_id"],
+    },
+  },
+  {
+    name: "search_documents",
+    description:
+      "Semantic search across all indexed PDF chunks (pitch decks, supporting docs). Returns the most relevant excerpts with deal context. Use FIRST when the user asks a broad question across many decks ('which deals mention X', 'who's working on Y') — much cheaper and faster than reading individual PDFs. Optionally scope to a single deal_id.",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Natural-language question or phrase to find." },
+        deal_id: { type: "string", description: "Optional: scope to a single deal." },
+        limit: { type: "number", description: "Max chunks. Default 8, cap 20." },
+      },
+      required: ["query"],
     },
   },
 ];
@@ -182,6 +197,8 @@ export async function executeTool(
         return text(await updateDealStage(input, ctx));
       case "read_pdf":
         return await readPdf(input, ctx);
+      case "search_documents":
+        return text(await searchDocuments(input, ctx));
       default:
         return text({ error: `Unknown tool: ${name}` });
     }
@@ -529,5 +546,64 @@ async function readPdf(
         cache_control: { type: "ephemeral" },
       },
     ],
+  };
+}
+
+async function searchDocuments(input: Record<string, unknown>, ctx: ToolContext) {
+  const query = String(input.query ?? "").trim();
+  const dealId = (input.deal_id as string | undefined) || null;
+  const limit = Math.min(Number(input.limit ?? 8) || 8, 20);
+
+  if (!query) return { error: "query is required" };
+  if (!isVoyageConfigured()) {
+    return {
+      error: "Document search is not configured. Ask the firm admin to set VOYAGE_API_KEY.",
+    };
+  }
+
+  const [queryVec] = await embed([query], "query");
+  if (!queryVec) return { error: "Failed to compute query embedding" };
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.rpc("match_documents_admin", {
+    p_org_id: ctx.orgId,
+    p_embedding: queryVec,
+    p_limit: limit,
+    p_deal_id: dealId,
+    p_threshold: 0.55,
+  });
+  if (error) return { error: error.message };
+
+  type Row = {
+    id: string;
+    deal_id: string;
+    content: string;
+    metadata: Record<string, unknown>;
+    similarity: number;
+  };
+  const rows = (data ?? []) as Row[];
+  if (rows.length === 0) {
+    return { query, results: [], note: "No relevant chunks indexed for this query." };
+  }
+
+  // Fetch deal names in one round-trip so the model can quote them.
+  const dealIds = Array.from(new Set(rows.map((r) => r.deal_id).filter(Boolean)));
+  const { data: deals } = await supabase.from("deals").select("id, name, stage").in("id", dealIds);
+  const dealMap = new Map<string, { name: string; stage: string }>();
+  for (const d of (deals ?? []) as Array<{ id: string; name: string; stage: string }>) {
+    dealMap.set(d.id, { name: d.name, stage: d.stage });
+  }
+
+  return {
+    query,
+    count: rows.length,
+    results: rows.map((r) => ({
+      deal_id: r.deal_id,
+      deal_name: dealMap.get(r.deal_id)?.name ?? null,
+      deal_stage: dealMap.get(r.deal_id)?.stage ?? null,
+      filename: (r.metadata as { filename?: string })?.filename ?? null,
+      similarity: Number(r.similarity.toFixed(3)),
+      excerpt: r.content,
+    })),
   };
 }

@@ -124,6 +124,27 @@ const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  {
+    match: (q) => /which deals|across|mention|talk about|inhibit|kinase|series a/i.test(q),
+    script: [
+      {
+        type: "text",
+        content: "Searching across all indexed decks…",
+        delay: 400,
+      },
+      {
+        type: "tool",
+        name: "search_documents",
+        input: { query: "USP1 inhibitor fibrosis mechanism" },
+        runMs: 900,
+      },
+      {
+        type: "text",
+        content:
+          'Three decks mention USP1-class targets:\n\n- **Solstice Therapeutics** (Lead) · *solstice-deck.pdf*, page 4 — "Our lead, SOL-119, is a first-in-class USP1 inhibitor…" (similarity 0.91)\n- **Pivot Drug Design** (Negotiating) · *pivot-platform.pdf*, page 8 — "Generative chemistry platform with validated hits against USP family deubiquitinases…" (similarity 0.78)\n- **ABCureD** (Lead) · *abcured-teaser.pdf*, page 3 — Mentions "deubiquitinase targets including USP1" as part of their pipeline (similarity 0.71)\n\nWant me to compare the three approaches side-by-side, or pull the full Solstice deck?',
+      },
+    ],
+  },
 ];
 
 const FALLBACK_REPLY =
@@ -327,7 +348,7 @@ function ToolCallChip({ call }: { call: ToolCallMessage }) {
 }
 
 function describeToolCall(name: string, input: Record<string, unknown>): string {
-  if (name === "search_deals" || name === "search_contacts") {
+  if (name === "search_deals" || name === "search_contacts" || name === "search_documents") {
     return input.query ? `"${input.query}"` : "";
   }
   if (name === "list_deals_by_stage") return String(input.stage ?? "");

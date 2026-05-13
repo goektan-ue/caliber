@@ -3,8 +3,11 @@
 import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentMembership } from "@/lib/data/membership";
 import { logAudit } from "@/lib/audit/log";
+import { extractPdfText } from "@/lib/ai/pdf-text";
+import { ingestPdfText, isVoyageConfigured } from "@/lib/ai/embeddings";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -49,19 +52,23 @@ export async function uploadDealFile(formData: FormData): Promise<Result> {
 
   if (uploadError) return { ok: false, error: uploadError.message };
 
-  const { error: dbError } = await supabase.from("files").insert({
-    deal_id: dealId,
-    storage_path: path,
-    filename: file.name,
-    mime_type: file.type || null,
-    size_bytes: file.size,
-    uploaded_by: membership.user.id,
-  });
+  const { data: inserted, error: dbError } = await supabase
+    .from("files")
+    .insert({
+      deal_id: dealId,
+      storage_path: path,
+      filename: file.name,
+      mime_type: file.type || null,
+      size_bytes: file.size,
+      uploaded_by: membership.user.id,
+    })
+    .select("id")
+    .single();
 
-  if (dbError) {
+  if (dbError || !inserted) {
     // Best-effort: remove the orphan blob.
     await supabase.storage.from(BUCKET).remove([path]);
-    return { ok: false, error: dbError.message };
+    return { ok: false, error: dbError?.message ?? "Could not record file." };
   }
 
   // Bump activity
@@ -74,9 +81,23 @@ export async function uploadDealFile(formData: FormData): Promise<Result> {
     orgId: membership.org.id,
     action: "uploaded",
     entityType: "file",
-    entityId: null,
+    entityId: inserted.id,
     changes: { deal_id: dealId, filename: file.name, size_bytes: file.size },
   });
+
+  // Fire-and-forget: extract text + embed if it's a PDF and Voyage is configured.
+  // We don't await — the upload returns quickly and indexing happens in the
+  // background. Errors are swallowed; users can re-trigger via a future re-index button.
+  const isPdf = (file.type ?? "").includes("pdf") || file.name.toLowerCase().endsWith(".pdf");
+  if (isPdf && isVoyageConfigured()) {
+    void indexPdfInBackground({
+      orgId: membership.org.id,
+      dealId,
+      fileId: inserted.id,
+      filename: file.name,
+      storagePath: path,
+    });
+  }
 
   revalidatePath(`/deals/${dealId}`);
   return { ok: true };
@@ -96,6 +117,11 @@ export async function deleteDealFile(formData: FormData): Promise<Result> {
   if (!file) return { ok: false, error: "File not found." };
 
   await supabase.storage.from(BUCKET).remove([file.storage_path]);
+
+  // Clean up any embeddings indexed from this file so retrieval doesn't return
+  // chunks that point to nothing.
+  await supabase.from("embeddings").delete().eq("source_type", "file").eq("source_id", fileId);
+
   const { error } = await supabase.from("files").delete().eq("id", fileId);
   if (error) return { ok: false, error: error.message };
 
@@ -112,6 +138,44 @@ export async function deleteDealFile(formData: FormData): Promise<Result> {
 
   revalidatePath(`/deals/${file.deal_id}`);
   return { ok: true };
+}
+
+/**
+ * Background indexing job. Downloads the PDF, extracts text, chunks, embeds,
+ * inserts into pgvector. Never throws — failures are logged but don't affect
+ * the user-visible upload.
+ */
+async function indexPdfInBackground(params: {
+  orgId: string;
+  dealId: string;
+  fileId: string;
+  filename: string;
+  storagePath: string;
+}) {
+  try {
+    const admin = createAdminClient();
+    const { data: blob, error } = await admin.storage.from(BUCKET).download(params.storagePath);
+    if (error || !blob) {
+      console.error(`[embed] download failed for ${params.fileId}:`, error?.message);
+      return;
+    }
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const { text, pageCount } = await extractPdfText(buf);
+    if (!text || text.trim().length < 50) {
+      console.warn(`[embed] no text extracted from ${params.filename}`);
+      return;
+    }
+    const { chunkCount } = await ingestPdfText({
+      orgId: params.orgId,
+      dealId: params.dealId,
+      fileId: params.fileId,
+      filename: params.filename,
+      text,
+    });
+    console.log(`[embed] indexed ${params.filename}: ${chunkCount} chunks from ${pageCount} pages`);
+  } catch (err) {
+    console.error(`[embed] background indexing failed:`, err);
+  }
 }
 
 /**
