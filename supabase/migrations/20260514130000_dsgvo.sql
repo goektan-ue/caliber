@@ -8,8 +8,10 @@
 -- =============================================================================
 
 -- Audit-log immutable: keep INSERT, kill UPDATE/DELETE for non-service-role.
-drop policy if exists "audit_log visible to org members" on public.audit_log;
-drop policy if exists "audit_log visible to org admins"  on public.audit_log;
+-- Drop in case of partial prior runs so the create blocks below succeed.
+drop policy if exists "audit_log visible to org members"  on public.audit_log;
+drop policy if exists "audit_log visible to org admins"   on public.audit_log;
+drop policy if exists "audit_log insertable by org members" on public.audit_log;
 
 create policy "audit_log visible to org members"
   on public.audit_log for select to authenticated
