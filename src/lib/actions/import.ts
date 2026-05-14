@@ -139,7 +139,13 @@ export async function importDeals(payload: ImportPayload): Promise<Result<Import
 
       const rawStage = fm.stage ? row[fm.stage] : "";
       const mappedStageKey = (payload.stageMap[rawStage] ?? "").trim();
-      const stage = mappedStageKey || normaliseStage(rawStage) || "lead";
+      let stage = mappedStageKey || normaliseStage(rawStage) || "lead";
+
+      // Sevanta-specific: a "Status" column with value Inactive marks the deal
+      // as dead regardless of the Stage letter. Force it to passed so it lands
+      // in the right pile.
+      const statusVal = row["Status"]?.toLowerCase().trim();
+      if (statusVal === "inactive") stage = "passed";
 
       const rawOwner = fm.owner_email ? row[fm.owner_email] : "";
       const ownerId = payload.ownerMap[rawOwner] || null;

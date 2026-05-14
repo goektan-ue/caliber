@@ -23,19 +23,21 @@ export type DealField =
 
 export type ContactField = "name" | "email" | "title" | "linkedin_url" | "role" | "country";
 
+// Hints are ordered: first match wins. Sevanta exact column names come first
+// so a direct match takes precedence over fuzzy variants.
 const DEAL_FIELD_HINTS: Record<DealField, string[]> = {
-  name: ["deal", "deal name", "company", "entity", "name"],
-  description: ["description", "summary", "notes", "about"],
-  stage: ["stage", "phase", "status"],
+  name: ["deal name", "company", "entity"],
+  description: ["description", "summary", "about"],
+  stage: ["stage", "phase"],
   priority: ["priority", "rank"],
-  country: ["country", "location", "geo", "geography"],
-  website: ["website", "url", "domain", "site"],
-  sector: ["sector", "industry", "vertical", "category"],
+  country: ["country", "geography"],
+  website: ["website", "url"],
+  sector: ["industry", "sector", "vertical"],
   round: ["round", "series"],
-  deal_size_usd: ["size", "amount", "raise", "round size", "usd", "ticket"],
-  source_type: ["source", "channel", "origin"],
+  deal_size_usd: ["deal size", "size", "amount", "raise", "ticket"],
+  source_type: ["sourcetype", "source type", "channel"],
   source_notes: ["source notes", "intro", "referred by"],
-  owner_email: ["owner", "owner email", "lead", "responsible", "partner"],
+  owner_email: ["owner", "lead partner", "responsible"],
 };
 
 const CONTACT_FIELD_HINTS: Record<ContactField, string[]> = {
