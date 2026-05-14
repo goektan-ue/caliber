@@ -7,6 +7,7 @@ const TABS = [
   { href: "/settings/organization", label: "Organization", adminOnly: false },
   { href: "/settings/members", label: "Members", adminOnly: false },
   { href: "/settings/funds", label: "Funds", adminOnly: false },
+  { href: "/settings/import", label: "Import", adminOnly: true },
   { href: "/settings/custom-fields", label: "Custom fields", adminOnly: true },
   { href: "/settings/ai", label: "AI", adminOnly: true },
   { href: "/settings/integrations", label: "Integrations", adminOnly: true },
