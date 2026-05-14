@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, CheckCircle2, Loader2, Send, Sparkles, Wrench, X } from "lucide-react";
+import { Bot, Check, CheckCircle2, Loader2, Send, Sparkles, Wrench, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ type ToolCallMessage = {
   name: string;
   input: Record<string, unknown>;
   state: "running" | "done";
+  resolution?: "approved" | "rejected";
 };
 type Message = TextMessage | ToolCallMessage;
 
@@ -74,13 +75,13 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    match: (q) => /(add|leave|post).*comment|note that|remind/i.test(q),
+    match: (q) => /(add|leave|post|draft).*comment|note that|remind/i.test(q),
     script: [
       { type: "text", content: "Got it. Finding the right deal first.", delay: 400 },
       { type: "tool", name: "search_deals", input: { query: "nodal" }, runMs: 800 },
       {
         type: "tool",
-        name: "add_comment",
+        name: "propose_comment",
         input: {
           deal_id: "deal-nodal",
           body: "Schedule team call to discuss latency benchmarks and pricing model.",
@@ -90,25 +91,25 @@ const SCENARIOS: Scenario[] = [
       {
         type: "text",
         content:
-          'Done. Posted a comment on **Nodal AI**: *"Schedule team call to discuss latency benchmarks and pricing model."* It\'ll show up in the activity feed too.',
+          'Drafted a comment on **Nodal AI**: *"Schedule team call to discuss latency benchmarks and pricing model."* Click **Post** above to save it, or **Discard** to throw it away. I never write to your pipeline without you approving first.',
       },
     ],
   },
   {
-    match: (q) => /move|advance|push|update.*stage/i.test(q),
+    match: (q) => /move|advance|push|update.*stage|propose/i.test(q),
     script: [
       { type: "text", content: "Sure — let me find that deal.", delay: 400 },
       { type: "tool", name: "search_deals", input: { query: "cypher health" }, runMs: 800 },
       {
         type: "tool",
-        name: "update_deal_stage",
+        name: "propose_stage_change",
         input: { deal_id: "deal-cypher", stage: "negotiating" },
         runMs: 700,
       },
       {
         type: "text",
         content:
-          "**Cypher Health** moved from *Qualified* → *Negotiating*. The transition is logged in deal history.",
+          "Proposed moving **Cypher Health** from *Qualified* → *Negotiating*. Click **Confirm** to apply it. Nothing changes until you do.",
       },
     ],
   },
@@ -277,6 +278,18 @@ export function DemoChatWidget() {
             {messages.map((m, i) =>
               m.kind === "text" ? (
                 <ChatBubble key={i} role={m.role} content={m.content} />
+              ) : isProposal(m) ? (
+                <DemoProposalCard
+                  key={i}
+                  call={m}
+                  onResolve={(resolution) =>
+                    setMessages((prev) =>
+                      prev.map((x) =>
+                        x.kind === "tool" && x.id === m.id ? { ...x, resolution } : x,
+                      ),
+                    )
+                  }
+                />
               ) : (
                 <ToolCallChip key={i} call={m} />
               ),
@@ -347,6 +360,73 @@ function ToolCallChip({ call }: { call: ToolCallMessage }) {
   );
 }
 
+function isProposal(call: ToolCallMessage): boolean {
+  return call.name === "propose_comment" || call.name === "propose_stage_change";
+}
+
+function DemoProposalCard({
+  call,
+  onResolve,
+}: {
+  call: ToolCallMessage;
+  onResolve: (resolution: "approved" | "rejected") => void;
+}) {
+  if (call.state === "running") {
+    return (
+      <div className="text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-3 py-1.5 text-xs">
+        <Loader2 className="size-3 animate-spin" />
+        Drafting…
+      </div>
+    );
+  }
+  const isComment = call.name === "propose_comment";
+  const title = isComment ? "Draft comment" : "Proposed stage change";
+  const body = isComment
+    ? String(call.input.body ?? "")
+    : `Move deal to ${String(call.input.stage ?? "")}`;
+
+  if (call.resolution === "approved") {
+    return (
+      <div className="flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+        <CheckCircle2 className="size-3" />
+        {isComment ? "Comment posted (demo)" : "Stage updated (demo)"}
+      </div>
+    );
+  }
+  if (call.resolution === "rejected") {
+    return (
+      <div className="text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-3 py-1.5 text-xs">
+        <X className="size-3" />
+        Discarded
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-card space-y-2 rounded-lg border p-3">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-semibold">{title}</span>
+        <span className="text-muted-foreground">Awaiting your approval</span>
+      </div>
+      <p className="text-foreground bg-muted/40 rounded p-2 text-sm whitespace-pre-wrap">{body}</p>
+      <div className="flex items-center gap-2 pt-1">
+        <Button size="sm" onClick={() => onResolve("approved")} className="h-7 text-xs">
+          <Check className="size-3" />
+          {isComment ? "Post" : "Confirm"}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => onResolve("rejected")}
+          className="h-7 text-xs"
+        >
+          Discard
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function describeToolCall(name: string, input: Record<string, unknown>): string {
   if (name === "search_deals" || name === "search_contacts" || name === "search_documents") {
     return input.query ? `"${input.query}"` : "";
@@ -355,8 +435,8 @@ function describeToolCall(name: string, input: Record<string, unknown>): string 
   if (name === "get_deal" || name === "get_contact")
     return String(input.deal_id ?? input.contact_id ?? "");
   if (name === "recent_activity") return input.days ? `last ${input.days}d` : "last week";
-  if (name === "add_comment") return `on ${input.deal_id}`;
-  if (name === "update_deal_stage") return `${input.deal_id} → ${input.stage}`;
+  if (name === "propose_comment") return `on ${input.deal_id}`;
+  if (name === "propose_stage_change") return `${input.deal_id} → ${input.stage}`;
   if (name === "read_pdf") return String(input.file_id ?? "");
   return "";
 }

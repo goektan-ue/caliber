@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, CheckCircle2, Loader2, Send, Wrench, X } from "lucide-react";
+import { Bot, Check, CheckCircle2, Loader2, Send, Wrench, X } from "lucide-react";
 
+import { createComment } from "@/lib/actions/comments";
+import { updateDealStage } from "@/lib/actions/deals";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +15,9 @@ type ToolCallMessage = {
   name: string;
   input: Record<string, unknown>;
   state: "running" | "done";
+  /** Set once user clicks Approve/Reject on a propose_* card. */
+  resolution?: "approved" | "rejected";
+  resolutionError?: string;
 };
 
 type Message = TextMessage | ToolCallMessage;
@@ -170,20 +175,37 @@ export function ChatWidget() {
           <div ref={scrollRef} className="flex-1 space-y-3 overflow-auto px-4 py-4">
             {messages.length === 0 && (
               <div className="text-muted-foreground space-y-3 text-sm">
-                <p>I can search and act on your pipeline. Try:</p>
+                <p>I can search your pipeline and draft actions for you to approve. Try:</p>
                 <ul className="list-disc space-y-1 pl-5 text-xs">
                   <li>What&apos;s in due diligence right now?</li>
                   <li>Find deals related to fibrosis or biotech.</li>
                   <li>Summarize the AI assessment for Solstice.</li>
-                  <li>Add a comment on Nodal AI: &quot;Schedule team call.&quot;</li>
-                  <li>Move Cypher Health to negotiating.</li>
+                  <li>Draft a comment on Nodal AI: &quot;Schedule team call.&quot;</li>
+                  <li>Propose moving Cypher Health to negotiating.</li>
                 </ul>
+                <p className="text-muted-foreground/70 text-[11px] italic">
+                  I never write directly — every action lands as a card you have to approve.
+                </p>
               </div>
             )}
 
             {messages.map((m, i) =>
               m.kind === "text" ? (
                 <ChatBubble key={i} role={m.role} content={m.content} />
+              ) : isProposal(m) ? (
+                <ProposalCard
+                  key={i}
+                  call={m}
+                  onResolve={(resolution, error) =>
+                    setMessages((prev) =>
+                      prev.map((x) =>
+                        x.kind === "tool" && x.id === m.id
+                          ? { ...x, resolution, resolutionError: error }
+                          : x,
+                      ),
+                    )
+                  }
+                />
               ) : (
                 <ToolCallChip key={i} call={m} />
               ),
@@ -256,6 +278,103 @@ function ToolCallChip({ call }: { call: ToolCallMessage }) {
   );
 }
 
+function isProposal(call: ToolCallMessage): boolean {
+  return call.name === "propose_comment" || call.name === "propose_stage_change";
+}
+
+function ProposalCard({
+  call,
+  onResolve,
+}: {
+  call: ToolCallMessage;
+  onResolve: (resolution: "approved" | "rejected", error?: string) => void;
+}) {
+  const [isPending, setIsPending] = useState(false);
+  const dealId = String(call.input.deal_id ?? "");
+
+  async function handleApprove() {
+    setIsPending(true);
+    const fd = new FormData();
+    fd.set("deal_id", dealId);
+    let result: { ok: boolean; error?: string } = { ok: false, error: "Unknown" };
+
+    if (call.name === "propose_comment") {
+      fd.set("body", String(call.input.body ?? ""));
+      result = await createComment(fd);
+    } else if (call.name === "propose_stage_change") {
+      fd.set("stage", String(call.input.stage ?? ""));
+      result = await updateDealStage(fd);
+    }
+    setIsPending(false);
+    if (result.ok) onResolve("approved");
+    else onResolve("approved", result.error);
+  }
+
+  function handleReject() {
+    onResolve("rejected");
+  }
+
+  if (call.state === "running") {
+    return (
+      <div className="text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-3 py-1.5 text-xs">
+        <Loader2 className="size-3 animate-spin" />
+        Drafting…
+      </div>
+    );
+  }
+
+  const isComment = call.name === "propose_comment";
+  const title = isComment ? "Draft comment" : "Proposed stage change";
+  const body = isComment
+    ? String(call.input.body ?? "")
+    : `Move deal to ${String(call.input.stage ?? "")}`;
+
+  if (call.resolution === "approved" && !call.resolutionError) {
+    return (
+      <div className="flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+        <CheckCircle2 className="size-3" />
+        {isComment ? "Comment posted" : "Stage updated"}
+      </div>
+    );
+  }
+  if (call.resolution === "rejected") {
+    return (
+      <div className="text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-3 py-1.5 text-xs">
+        <X className="size-3" />
+        Discarded
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-card space-y-2 rounded-lg border p-3">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-semibold">{title}</span>
+        <span className="text-muted-foreground">Awaiting your approval</span>
+      </div>
+      <p className="text-foreground bg-muted/40 rounded p-2 text-sm whitespace-pre-wrap">{body}</p>
+      {call.resolutionError && (
+        <p className="text-destructive text-xs">Error: {call.resolutionError}</p>
+      )}
+      <div className="flex items-center gap-2 pt-1">
+        <Button size="sm" onClick={handleApprove} disabled={isPending} className="h-7 text-xs">
+          <Check className="size-3" />
+          {isPending ? "Posting…" : isComment ? "Post" : "Confirm"}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={handleReject}
+          disabled={isPending}
+          className="h-7 text-xs"
+        >
+          Discard
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function describeToolCall(name: string, input: Record<string, unknown>): string {
   if (name === "search_deals" || name === "search_contacts" || name === "search_documents") {
     return input.query ? `"${input.query}"` : "";
@@ -269,11 +388,11 @@ function describeToolCall(name: string, input: Record<string, unknown>): string 
   if (name === "recent_activity") {
     return input.days ? `last ${input.days}d` : "last week";
   }
-  if (name === "add_comment") {
+  if (name === "propose_comment") {
     const preview = String(input.body ?? "").slice(0, 40);
     return preview ? `on ${input.deal_id} — "${preview}…"` : String(input.deal_id ?? "");
   }
-  if (name === "update_deal_stage") {
+  if (name === "propose_stage_change") {
     return `${input.deal_id} → ${input.stage}`;
   }
   if (name === "read_pdf") {

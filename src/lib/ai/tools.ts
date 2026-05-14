@@ -14,7 +14,6 @@ import type {
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { STAGE_LABEL, STAGE_VALUES, type Stage } from "@/lib/constants/stages";
-import { logAudit } from "@/lib/audit/log";
 import { embed, isVoyageConfigured } from "@/lib/ai/embeddings";
 
 /**
@@ -108,9 +107,9 @@ export const TOOLS: Tool[] = [
     input_schema: { type: "object", properties: {} },
   },
   {
-    name: "add_comment",
+    name: "propose_comment",
     description:
-      "Post a comment on a deal, attributed to the current user. Use this when the user asks you to 'note that…' or 'remind the team…' or 'add a comment that…'. Be explicit in your reply that you've added the comment.",
+      "Draft a comment on a deal for the user to review. Does NOT post anything — the user has to click 'Post' in the chat UI to actually save it. Use when the user asks you to 'note that…' or 'remind the team…'. After calling this, tell the user the draft is ready for them to approve.",
     input_schema: {
       type: "object",
       properties: {
@@ -121,9 +120,9 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "update_deal_stage",
+    name: "propose_stage_change",
     description:
-      "Move a deal to a new stage. Use when the user explicitly asks to 'move X to qualified' or similar. Always confirm in your reply which deal you moved and from/to.",
+      "Propose moving a deal to a new stage. Does NOT change anything — the user has to click 'Confirm' in the chat UI to actually move it. Use when the user explicitly says 'move X to qualified' or similar. After calling, tell the user what you propose and that they need to approve.",
     input_schema: {
       type: "object",
       properties: {
@@ -191,10 +190,10 @@ export async function executeTool(
         return text(await recentActivity(input, ctx));
       case "get_pipeline_stats":
         return text(await pipelineStats(ctx));
-      case "add_comment":
-        return text(await addComment(input, ctx));
-      case "update_deal_stage":
-        return text(await updateDealStage(input, ctx));
+      case "propose_comment":
+        return text(await proposeComment(input, ctx));
+      case "propose_stage_change":
+        return text(await proposeStageChange(input, ctx));
       case "read_pdf":
         return await readPdf(input, ctx);
       case "search_documents":
@@ -379,13 +378,17 @@ async function pipelineStats(ctx: ToolContext) {
   return { stats: data ?? [] };
 }
 
-async function addComment(input: Record<string, unknown>, ctx: ToolContext) {
+/**
+ * Propose-only: validate the inputs and return a structured proposal payload
+ * for the chat UI to render with an Approve button. The actual write happens
+ * via the existing server actions when the user clicks Approve.
+ */
+async function proposeComment(input: Record<string, unknown>, ctx: ToolContext) {
   const dealId = String(input.deal_id ?? "");
   const body = String(input.body ?? "").trim();
   if (!dealId || !body) return { error: "deal_id and body are required." };
 
   const supabase = createAdminClient();
-  // Verify ownership.
   const { data: deal } = await supabase
     .from("deals")
     .select("id, name, org_id")
@@ -393,35 +396,17 @@ async function addComment(input: Record<string, unknown>, ctx: ToolContext) {
     .maybeSingle();
   if (!deal || deal.org_id !== ctx.orgId) return { error: "Deal not in your org." };
 
-  const { data: inserted, error } = await supabase
-    .from("comments")
-    .insert({ deal_id: dealId, author_type: "user", author_id: ctx.userId, body_md: body })
-    .select("id, created_at")
-    .single();
-  if (error) return { error: error.message };
-
-  await supabase
-    .from("deals")
-    .update({ last_activity_at: new Date().toISOString() })
-    .eq("id", dealId);
-
-  await logAudit({
-    orgId: ctx.orgId,
-    action: "commented",
-    entityType: "deal",
-    entityId: dealId,
-    changes: { source: "chat-agent", comment_id: inserted.id, preview: body.slice(0, 140) },
-  });
-
   return {
-    ok: true,
-    comment_id: inserted.id,
+    proposal: "comment",
+    deal_id: dealId,
     deal_name: deal.name,
-    posted_at: inserted.created_at,
+    body,
+    status: "awaiting_user_approval",
+    note: "Drafted only — the user must click 'Post' in the chat UI before this is saved.",
   };
 }
 
-async function updateDealStage(input: Record<string, unknown>, ctx: ToolContext) {
+async function proposeStageChange(input: Record<string, unknown>, ctx: ToolContext) {
   const dealId = String(input.deal_id ?? "");
   const stage = input.stage as Stage;
   if (!dealId || !STAGE_VALUES.includes(stage)) return { error: "Invalid deal_id or stage." };
@@ -434,36 +419,15 @@ async function updateDealStage(input: Record<string, unknown>, ctx: ToolContext)
     .maybeSingle();
   if (!deal || deal.org_id !== ctx.orgId) return { error: "Deal not in your org." };
 
-  const fromStage = deal.stage;
-  const { error } = await supabase
-    .from("deals")
-    .update({ stage, last_activity_at: new Date().toISOString() })
-    .eq("id", dealId);
-  if (error) return { error: error.message };
-
-  if (fromStage !== stage) {
-    await supabase.from("deal_history").insert({
-      deal_id: dealId,
-      actor_id: ctx.userId,
-      event_type: "stage_change",
-      from_value: fromStage,
-      to_value: stage,
-    });
-  }
-
-  await logAudit({
-    orgId: ctx.orgId,
-    action: "stage_changed",
-    entityType: "deal",
-    entityId: dealId,
-    changes: { source: "chat-agent", from: fromStage, to: stage },
-  });
-
   return {
-    ok: true,
+    proposal: "stage_change",
+    deal_id: dealId,
     deal_name: deal.name,
-    from_stage: STAGE_LABEL[fromStage as Stage],
+    from_stage: STAGE_LABEL[deal.stage as Stage],
     to_stage: STAGE_LABEL[stage],
+    target_stage_value: stage,
+    status: "awaiting_user_approval",
+    note: "Proposed only — the user must click 'Confirm' in the chat UI before this is applied.",
   };
 }
 
