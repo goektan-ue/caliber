@@ -280,3 +280,32 @@ Initial set:
 - All schema changes via Supabase migrations in `/supabase/migrations`
 - Numbered and timestamped, never edit a shipped migration
 - RLS policies live in the same migration as the table they protect — that's the only way to keep them honest
+
+## Tables added in later migrations
+
+The base schema (above) was extended as features landed. Brief reference:
+
+| Table                                              | Added in            | Purpose                                                                              |
+| -------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------ |
+| `contacts`                                         | 0004 email_ingest   | People extracted from inbound emails + manual adds. Multi-deal grouping by email     |
+| `inbound_addresses`                                | 0004                | Per-org email-in addresses (`alpha-ventures-h7g@inbox.caliber`)                      |
+| `mail_items`                                       | 0004                | Inbound emails archived per deal, `body_text` only (HTML dropped)                    |
+| `ai_runs`                                          | 0004                | Usage ledger for token spend + cost estimates                                        |
+| `embeddings`                                       | 0005 chat           | pgvector chunks, source_type = `deal` / `file` / `comment` / `mail`. 1024-dim Voyage |
+| `notifications`                                    | 0007                | Per-user in-app notifications                                                        |
+| `saved_views`                                      | 0007                | Named filter combinations, `is_shared` + `path` for scoping                          |
+| `audit_log`                                        | 0007                | Append-only — every state-changing action. RLS denies UPDATE/DELETE                  |
+| `custom_field_definitions` + `custom_field_values` | 0007                | Per-org custom deal fields                                                           |
+| `deal_history`                                     | 0007                | Stage transitions, status changes — for the activity feed                            |
+| `contact_notes`                                    | 0008                | Per-contact notes timeline                                                           |
+| `deal_funds`                                       | 0011 multi_fund     | Join table replacing singular `deals.fund_id` — multiple funds per deal              |
+| `match_documents` / `match_documents_admin` RPCs   | 0013 pdf_embeddings | Cosine-similarity search for the `search_documents` chat tool                        |
+
+## New columns on existing tables
+
+- `deals.thesis_fit_score` (int 0–100) + `thesis_fit_explanation` (text) + `thesis_scored_at` (timestamptz) — added in 0014. Scored by Claude against `orgs.thesis` on create
+- `deals.priority`, `deals.sector`, `deals.round`, `deals.deal_size_usd`, `deals.nda_status`, `deals.source_type`, `deals.source_notes` — added in 0006 deal_metadata
+- `org_settings.slack_webhook_url`, `org_settings.ai_*` toggles — added in 0007
+- `org_settings.retention_archive_after_days`, `retention_hard_delete_after_days` — added in 0014
+- `saved_views.path` — added in 0012
+- `embeddings.metadata` (jsonb) — added in 0013 for storing filename/page/chunk_idx
