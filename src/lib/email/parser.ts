@@ -63,6 +63,43 @@ export function cleanSubject(raw: string): string {
   return s.trim();
 }
 
+/**
+ * Heuristic deal name from a parsed email — works without AI.
+ *   1. Prefer a cleaned subject if it's >3 chars and isn't a generic greeting
+ *   2. Otherwise derive a Title-Cased name from the sender's domain
+ *   3. Last resort: timestamp placeholder
+ */
+export function deriveDealName(parsed: { subject: string; from: string }): string {
+  const subject = cleanSubject(parsed.subject || "");
+  if (subject && subject.length > 3 && !/^(hi|hello|hey|moin|hallo)\b/i.test(subject)) {
+    return subject;
+  }
+  const domain = parsed.from.split("@")[1];
+  if (domain) {
+    const root = domain
+      .replace(/^(www\.|mail\.|email\.)/i, "")
+      .replace(/\.[a-z]{2,}$/i, "")
+      .replace(/\.[a-z]{2,}$/i, "");
+    return root.charAt(0).toUpperCase() + root.slice(1);
+  }
+  return `Untitled deal — ${new Date().toISOString().slice(0, 10)}`;
+}
+
+/**
+ * Heuristic short description from email body — takes the first sentence or
+ * 200 characters, whichever comes first. No AI required.
+ */
+export function deriveDescription(bodyText: string): string | null {
+  if (!bodyText) return null;
+  const cleaned = bodyText.replace(/\r/g, "").trim();
+  // Skip greeting lines.
+  const lines = cleaned.split("\n").filter((l) => l.trim().length > 0);
+  const meat = lines.find((l) => l.length > 20 && !/^(hi|hello|hey|dear|moin|hallo)\b/i.test(l));
+  if (!meat) return null;
+  const firstSentence = meat.split(/[.!?]\s/)[0];
+  return (firstSentence || meat).slice(0, 200).trim();
+}
+
 export function parsePostmarkPayload(raw: unknown): ParsedEmail {
   const p = raw as PostmarkInboundPayload;
 

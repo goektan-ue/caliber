@@ -230,6 +230,7 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
             comments={comments}
             history={history}
             userLookup={userLookup}
+            currentUserId={membership.user.id}
           />
         </div>
       </div>

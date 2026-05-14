@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { StageBadge } from "@/components/ui/stage-badge";
@@ -25,6 +25,7 @@ interface Props {
 }
 
 export function DealsTable({ deals, userLookup }: Props) {
+  const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   function toggle(id: string) {
@@ -72,15 +73,22 @@ export function DealsTable({ deals, userLookup }: Props) {
               return (
                 <tr
                   key={deal.id}
-                  className={isSelected ? "bg-muted/30" : "hover:bg-muted/30 transition-colors"}
+                  onClick={(e) => {
+                    // Don't navigate if the user clicked the checkbox column.
+                    const target = e.target as HTMLElement;
+                    if (target.closest("[data-row-checkbox]")) return;
+                    router.push(`/deals/${deal.id}`);
+                  }}
+                  className={
+                    "cursor-pointer " +
+                    (isSelected ? "bg-muted/30" : "hover:bg-muted/30 transition-colors")
+                  }
                 >
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3" data-row-checkbox>
                     <Checkbox checked={isSelected} onCheckedChange={() => toggle(deal.id)} />
                   </td>
                   <td className="px-4 py-3">
-                    <Link href={`/deals/${deal.id}`} className="hover:text-foreground font-medium">
-                      {deal.name}
-                    </Link>
+                    <span className="hover:text-foreground font-medium">{deal.name}</span>
                     {deal.description && (
                       <div className="text-muted-foreground line-clamp-1 text-xs">
                         {deal.description}

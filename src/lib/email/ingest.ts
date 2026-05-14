@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { cleanSubject, type ParsedEmail } from "./parser";
+import { deriveDealName, deriveDescription, type ParsedEmail } from "./parser";
 
 const BUCKET = "deal-files";
 
@@ -54,13 +54,15 @@ export async function ingestEmail(parsed: ParsedEmail): Promise<IngestResult> {
     }
   }
 
-  const dealName = cleanSubject(parsed.subject || `Untitled deal — ${new Date().toISOString()}`);
+  const dealName = deriveDealName(parsed);
+  const description = deriveDescription(parsed.bodyText);
 
   const { data: deal, error: dealError } = await supabase
     .from("deals")
     .insert({
       org_id: orgId,
       name: dealName,
+      description,
       stage: "lead",
       status: "active",
     })

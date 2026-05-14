@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Download } from "lucide-react";
 
-import { exportMyData, updateProfile, updatePassword } from "@/lib/actions/profile";
+import { updateProfile, updatePassword } from "@/lib/actions/profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,51 +18,7 @@ export function ProfileForms({ memberId, email, displayName }: Props) {
     <div className="space-y-12">
       <DisplayNameForm memberId={memberId} email={email} initialName={displayName} />
       <PasswordForm />
-      <DataExportSection />
     </div>
-  );
-}
-
-function DataExportSection() {
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  function handleExport() {
-    startTransition(async () => {
-      setError(null);
-      const result = await exportMyData();
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      const blob = new Blob([result.data.json], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `caliber-export-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    });
-  }
-
-  return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Your data</h2>
-        <p className="text-muted-foreground text-sm">
-          Under GDPR Art. 20 you have the right to a copy of everything you have authored in this
-          firm. Downloads a JSON file with your profile, deals you own, comments, and uploaded
-          files.
-        </p>
-      </div>
-      <Button type="button" variant="outline" onClick={handleExport} disabled={isPending}>
-        <Download className="size-4" />
-        {isPending ? "Preparing…" : "Download my data"}
-      </Button>
-      {error && <p className="text-destructive text-sm">{error}</p>}
-    </section>
   );
 }
 

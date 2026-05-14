@@ -86,10 +86,6 @@ export function SavedViewsBar({ savedViews, currentUserId, currentFilter, basePa
         Views:
       </span>
 
-      {savedViews.length === 0 && (
-        <span className="text-muted-foreground/60 text-xs italic">none saved</span>
-      )}
-
       {savedViews.map((view) => {
         const isOwn = view.user_id === currentUserId;
         return (

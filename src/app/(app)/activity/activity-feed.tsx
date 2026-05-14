@@ -10,17 +10,15 @@ import {
   FileText,
   Mail,
   MessageSquare,
-  Pause,
-  Play,
   Sparkles,
   XCircle,
 } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { StageBadge } from "@/components/ui/stage-badge";
 import { STAGE_VALUES, type Stage } from "@/lib/constants/stages";
 import { relativeTime } from "@/lib/utils/date";
+import { cn } from "@/lib/utils";
 
 import { fetchActivity } from "./actions";
 
@@ -47,22 +45,33 @@ interface Props {
   selectedActor: string | null;
 }
 
-const POLL_INTERVAL_MS = 30_000;
+const POLL_INTERVAL_MS = 15_000;
+
+type KindFilter = "all" | "comment" | "stage_change" | "email_in" | "file_upload";
+
+const KIND_FILTERS: Array<{ key: KindFilter; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "comment", label: "Comments" },
+  { key: "stage_change", label: "Stages" },
+  { key: "email_in", label: "Emails" },
+  { key: "file_upload", label: "Files" },
+];
+
+function matchesKind(kind: string, filter: KindFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "comment") return kind === "comment" || kind === "ai_comment";
+  return kind === filter;
+}
 
 export function ActivityFeed({ initialEvents, userLookup, members, selectedActor }: Props) {
   const router = useRouter();
   const [events, setEvents] = useState<ActivityEvent[]>(initialEvents);
-  const [isPolling, setIsPolling] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
-  const [hasFresh, setHasFresh] = useState(false);
+  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const seenIds = useRef(new Set(initialEvents.map((e) => e.event_id)));
 
-  // Reset baseline when the actor filter changes via URL.
   useEffect(() => {
     setEvents(initialEvents);
     seenIds.current = new Set(initialEvents.map((e) => e.event_id));
-    setHasFresh(false);
-    setLastUpdated(new Date());
   }, [initialEvents]);
 
   const refresh = useCallback(async () => {
@@ -71,71 +80,49 @@ export function ActivityFeed({ initialEvents, userLookup, members, selectedActor
     if (newOnes.length > 0) {
       for (const e of newOnes) seenIds.current.add(e.event_id);
       setEvents(fresh);
-      setHasFresh(true);
     }
-    setLastUpdated(new Date());
   }, [selectedActor]);
 
   useEffect(() => {
-    if (!isPolling) return;
     const id = setInterval(refresh, POLL_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [isPolling, refresh]);
+  }, [refresh]);
 
   function handleActorChange(actorId: string | null) {
     const url = actorId ? `/activity?actor=${actorId}` : "/activity";
     router.push(url);
   }
 
+  const filtered = events.filter((e) => matchesKind(e.kind, kindFilter));
+
   return (
     <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_220px]">
       <div>
-        <div
-          className={
-            hasFresh
-              ? "border-foreground/30 bg-muted/50 mb-4 flex items-center justify-between rounded-md border p-3 text-sm"
-              : "text-muted-foreground mb-4 flex items-center justify-between rounded-md border border-dashed p-3 text-xs"
-          }
-        >
-          <div className="flex items-center gap-2">
-            {isPolling ? (
-              <span className="bg-foreground inline-block size-2 animate-pulse rounded-full" />
-            ) : (
-              <span className="bg-muted-foreground/30 inline-block size-2 rounded-full" />
-            )}
-            <span>
-              {isPolling
-                ? `Auto-refresh on · last update ${relativeTime(lastUpdated.toISOString())}`
-                : "Auto-refresh paused."}
-            </span>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setIsPolling((p) => !p);
-              if (!isPolling) refresh();
-            }}
-          >
-            {isPolling ? (
-              <>
-                <Pause className="size-3.5" /> Pause
-              </>
-            ) : (
-              <>
-                <Play className="size-3.5" /> Resume
-              </>
-            )}
-          </Button>
+        <div className="mb-4 flex flex-wrap gap-1.5">
+          {KIND_FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setKindFilter(f.key)}
+              className={cn(
+                "rounded-full px-3 py-1 text-xs transition-colors",
+                kindFilter === f.key
+                  ? "bg-foreground text-background font-medium"
+                  : "text-muted-foreground bg-muted hover:bg-muted/80 hover:text-foreground",
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
 
-        {events.length === 0 ? (
+        {filtered.length === 0 ? (
           <div className="text-muted-foreground rounded-lg border border-dashed py-16 text-center text-sm">
-            No activity yet.
+            {events.length === 0 ? "No activity yet." : "No activity for this filter."}
           </div>
         ) : (
           <ol className="space-y-1">
-            {events.map((e) => (
+            {filtered.map((e) => (
               <ActivityRow key={e.event_id} event={e} userLookup={userLookup} />
             ))}
           </ol>

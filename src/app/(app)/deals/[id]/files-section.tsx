@@ -5,6 +5,7 @@ import { FileText, Trash2, Upload } from "lucide-react";
 
 import { uploadDealFile, deleteDealFile, getSignedFileUrl } from "@/lib/actions/files";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface FileItem {
   id: string;
@@ -22,7 +23,9 @@ interface Props {
 
 export function FilesSection({ dealId, files }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [isUploading, startUpload] = useTransition();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function handleSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -31,7 +34,7 @@ export function FilesSection({ dealId, files }: Props) {
     const fd = new FormData();
     fd.set("deal_id", dealId);
     fd.set("file", file);
-    startTransition(async () => {
+    startUpload(async () => {
       setError(null);
       const result = await uploadDealFile(fd);
       if (!result.ok) setError(result.error);
@@ -39,13 +42,18 @@ export function FilesSection({ dealId, files }: Props) {
     });
   }
 
-  function handleDelete(fileId: string) {
-    if (!confirm("Delete this file?")) return;
+  async function handleDelete(fileId: string) {
+    if (confirmDeleteId !== fileId) {
+      setConfirmDeleteId(fileId);
+      setTimeout(() => setConfirmDeleteId((cur) => (cur === fileId ? null : cur)), 3000);
+      return;
+    }
+    setDeletingId(fileId);
     const fd = new FormData();
     fd.set("file_id", fileId);
-    startTransition(async () => {
-      await deleteDealFile(fd);
-    });
+    await deleteDealFile(fd);
+    setDeletingId(null);
+    setConfirmDeleteId(null);
   }
 
   async function handleOpen(storagePath: string) {
@@ -73,9 +81,15 @@ export function FilesSection({ dealId, files }: Props) {
               <button
                 type="button"
                 onClick={() => handleDelete(f.id)}
-                className="hover:bg-destructive/10 hover:text-destructive rounded p-1 opacity-0 transition group-hover:opacity-100"
+                className={cn(
+                  "rounded p-1 transition",
+                  confirmDeleteId === f.id
+                    ? "bg-destructive/15 text-destructive opacity-100"
+                    : "hover:bg-destructive/10 hover:text-destructive opacity-0 group-hover:opacity-100",
+                )}
                 aria-label="Delete file"
-                disabled={isPending}
+                disabled={deletingId === f.id}
+                title={confirmDeleteId === f.id ? "Click again to confirm" : "Delete"}
               >
                 <Trash2 className="size-3" />
               </button>
@@ -93,7 +107,7 @@ export function FilesSection({ dealId, files }: Props) {
         type="file"
         onChange={handleSelect}
         className="hidden"
-        disabled={isPending}
+        disabled={isUploading}
       />
       <Button
         type="button"
@@ -101,10 +115,10 @@ export function FilesSection({ dealId, files }: Props) {
         size="sm"
         className="w-full text-xs"
         onClick={() => inputRef.current?.click()}
-        disabled={isPending}
+        disabled={isUploading}
       >
         <Upload className="size-3.5" />
-        {isPending ? "Uploading…" : "Upload file"}
+        {isUploading ? "Uploading…" : "Upload file"}
       </Button>
       {error && <p className="text-destructive text-xs">{error}</p>}
     </div>

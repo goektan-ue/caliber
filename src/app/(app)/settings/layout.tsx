@@ -12,7 +12,7 @@ const TABS = [
   { href: "/settings/ai", label: "AI", adminOnly: true },
   { href: "/settings/integrations", label: "Integrations", adminOnly: true },
   { href: "/settings/audit", label: "Audit log", adminOnly: true },
-  { href: "/settings/recycle-bin", label: "Recycle bin", adminOnly: false },
+  { href: "/settings/recycle-bin", label: "Archive", adminOnly: false },
   { href: "/settings/legal", label: "Legal", adminOnly: false },
 ] as const;
 

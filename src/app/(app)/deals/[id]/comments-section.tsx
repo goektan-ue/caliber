@@ -1,14 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowRight, Bot, Clock, MessageSquare } from "lucide-react";
+import { ArrowRight, Bot, Clock, MessageSquare, Trash2 } from "lucide-react";
 
-import { createComment } from "@/lib/actions/comments";
+import { createComment, deleteComment } from "@/lib/actions/comments";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { STAGE_LABEL, type Stage } from "@/lib/constants/stages";
 import { relativeTime } from "@/lib/utils/date";
+import { cn } from "@/lib/utils";
 
 interface Comment {
   id: string;
@@ -36,13 +37,20 @@ interface Props {
   comments: Comment[];
   history?: HistoryEvent[];
   userLookup: UserLookup;
+  currentUserId: string;
 }
 
 type ActivityItem =
   | { kind: "comment"; data: Comment; at: string }
   | { kind: "history"; data: HistoryEvent; at: string };
 
-export function CommentsSection({ dealId, comments, history = [], userLookup }: Props) {
+export function CommentsSection({
+  dealId,
+  comments,
+  history = [],
+  userLookup,
+  currentUserId,
+}: Props) {
   const [body, setBody] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +91,13 @@ export function CommentsSection({ dealId, comments, history = [], userLookup }: 
         ) : (
           items.map((item) =>
             item.kind === "comment" ? (
-              <CommentRow key={`c-${item.data.id}`} comment={item.data} userLookup={userLookup} />
+              <CommentRow
+                key={`c-${item.data.id}`}
+                comment={item.data}
+                userLookup={userLookup}
+                currentUserId={currentUserId}
+                dealId={dealId}
+              />
             ) : (
               <HistoryRow key={`h-${item.data.id}`} event={item.data} userLookup={userLookup} />
             ),
@@ -118,13 +132,40 @@ export function CommentsSection({ dealId, comments, history = [], userLookup }: 
   );
 }
 
-function CommentRow({ comment, userLookup }: { comment: Comment; userLookup: UserLookup }) {
+function CommentRow({
+  comment,
+  userLookup,
+  currentUserId,
+  dealId,
+}: {
+  comment: Comment;
+  userLookup: UserLookup;
+  currentUserId: string;
+  dealId: string;
+}) {
   const isAi = comment.author_type === "ai";
   const author = comment.author_id ? userLookup[comment.author_id] : null;
   const authorName = isAi ? "Caliber AI" : (author?.displayName ?? author?.email ?? "Unknown");
+  const canDelete = !isAi && comment.author_id === currentUserId;
+  const [confirm, setConfirm] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  function handleDelete() {
+    if (!confirm) {
+      setConfirm(true);
+      setTimeout(() => setConfirm(false), 3000);
+      return;
+    }
+    const fd = new FormData();
+    fd.set("comment_id", comment.id);
+    fd.set("deal_id", dealId);
+    startTransition(async () => {
+      await deleteComment(fd);
+    });
+  }
 
   return (
-    <article className="flex gap-3">
+    <article className="group flex gap-3">
       {isAi ? (
         <div className="bg-foreground text-background flex size-9 shrink-0 items-center justify-center rounded-full">
           <Bot className="size-4" />
@@ -137,6 +178,22 @@ function CommentRow({ comment, userLookup }: { comment: Comment; userLookup: Use
           <span className="font-semibold">{authorName}</span>
           <span className="text-muted-foreground text-xs">{relativeTime(comment.created_at)}</span>
           {isAi && <span className="text-muted-foreground text-xs">· assessment</span>}
+          {canDelete && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={isPending}
+              className={cn(
+                "ml-auto rounded p-1 text-xs transition",
+                confirm
+                  ? "bg-destructive/15 text-destructive opacity-100"
+                  : "hover:bg-destructive/10 hover:text-destructive text-muted-foreground opacity-0 group-hover:opacity-100",
+              )}
+              title={confirm ? "Click again to confirm" : "Delete comment"}
+            >
+              <Trash2 className="size-3" />
+            </button>
+          )}
         </div>
         <div className="mt-1 text-sm leading-relaxed whitespace-pre-wrap">{comment.body_md}</div>
       </div>
