@@ -1,6 +1,20 @@
+import { cache } from "react";
+
 import { createClient } from "@/lib/supabase/server";
 
 export type Role = "admin" | "member";
+
+/**
+ * Per-request cached `auth.getUser()`. Calling this from middleware, layout,
+ * and page in the same request hits Supabase Auth exactly once.
+ */
+export const getServerUser = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user;
+});
 
 export interface CurrentMembership {
   user: {
@@ -23,16 +37,17 @@ export interface CurrentMembership {
 /**
  * Load the calling user, their primary org, and their role in that org.
  *
- * Returns null when the user isn't authenticated or hasn't joined an org yet.
- * Layouts handle the redirect — this helper just reports what's in the DB.
+ * Wrapped in React `cache()` so that within a single server request, repeated
+ * calls (from middleware, layout, and page) all share one result. This used to
+ * trigger 3-4 round-trips to Supabase Auth per navigation; now it's exactly 1.
+ *
+ * Returns null when the user isn't authenticated or hasn't joined an org.
  */
-export async function getCurrentMembership(): Promise<CurrentMembership | null> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export const getCurrentMembership = cache(async (): Promise<CurrentMembership | null> => {
+  const user = await getServerUser();
   if (!user) return null;
 
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("org_members")
     .select(
@@ -77,4 +92,22 @@ export async function getCurrentMembership(): Promise<CurrentMembership | null> 
     memberId: data.id,
     displayName: data.display_name,
   };
-}
+});
+
+/**
+ * Per-request cached list of org members. Used by /deals, /activity, and
+ * deal-detail pages — caching it dedupes the RPC call across server components.
+ */
+export const getOrgMembers = cache(
+  async (
+    orgId: string,
+  ): Promise<Array<{ user_id: string; email: string; display_name: string | null }>> => {
+    const supabase = await createClient();
+    const { data } = await supabase.rpc("list_org_members", { p_org_id: orgId });
+    return (data ?? []) as Array<{
+      user_id: string;
+      email: string;
+      display_name: string | null;
+    }>;
+  },
+);
