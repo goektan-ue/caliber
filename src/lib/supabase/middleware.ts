@@ -11,6 +11,24 @@ const PUBLIC_PATHS = [
 ];
 
 /**
+ * In showcase mode (SHOWCASE_MODE=true on the recruiter-facing deploy),
+ * all auth-adjacent routes redirect to /demo. The app behaves as if the
+ * only thing it can do is show the demo — no sign-up, no real sign-in,
+ * no password reset, no write-paths that would otherwise hit the database.
+ * The actual app routes still exist in the code and re-activate as soon
+ * as SHOWCASE_MODE is unset for a real customer install.
+ */
+const SHOWCASE_BLOCKED_PREFIXES = [
+  "/sign-in",
+  "/sign-up",
+  "/forgot-password",
+  "/reset-password",
+  "/welcome",
+  "/onboarding",
+  "/auth/",
+];
+
+/**
  * Refresh the Supabase auth session on every request and gate protected routes.
  *
  * The dance with cookies (set on both the inbound request and the outbound
@@ -46,6 +64,22 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
+
+  // Showcase mode: lock all auth-adjacent routes into /demo so the public
+  // recruiter-facing deploy can't be probed for sign-up flows that would
+  // otherwise hit a database that may not even be wired up here.
+  if (process.env.SHOWCASE_MODE === "true") {
+    const blocked = SHOWCASE_BLOCKED_PREFIXES.some(
+      (p) => path === p.replace(/\/$/, "") || path.startsWith(p),
+    );
+    if (blocked) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/demo";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
+
   const isPublic =
     PUBLIC_PATHS.includes(path) ||
     path.startsWith("/auth/") ||

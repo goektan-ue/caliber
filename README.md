@@ -130,12 +130,13 @@ Open [http://localhost:3000](http://localhost:3000), sign up, create your org.
 
 ### Optional env vars
 
-| Variable                    | Required for                 | Setup                                                   |
-| --------------------------- | ---------------------------- | ------------------------------------------------------- |
-| Anthropic key (in-app BYOK) | AI assessments, agentic chat | Paste at `/settings/ai`                                 |
-| `VOYAGE_API_KEY`            | RAG over PDFs                | https://voyageai.com → free tier 200M tokens            |
-| `INBOUND_WEBHOOK_SECRET`    | Email ingest                 | Postmark inbound stream → `/api/email/inbound?secret=…` |
-| Google OAuth                | Sign-in with Google          | Enable provider in Supabase Auth + Google Cloud Console |
+| Variable                    | Required for                 | Setup                                                                                  |
+| --------------------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
+| `SHOWCASE_MODE`             | Public demo deploys          | Set to `true` to redirect all auth-adjacent routes (`/sign-in`, `/sign-up`, etc.) to `/demo`. The deployed app then only exposes the in-memory `/demo` view — no real sign-up, no database writes possible. Leave unset for normal customer installs. |
+| Anthropic key (in-app BYOK) | AI assessments, agentic chat | Paste at `/settings/ai`                                                                |
+| `VOYAGE_API_KEY`            | RAG over PDFs                | https://voyageai.com → free tier 200M tokens                                           |
+| `INBOUND_WEBHOOK_SECRET`    | Email ingest                 | Postmark inbound stream → `/api/email/inbound?secret=…`                                |
+| Google OAuth                | Sign-in with Google          | Enable provider in Supabase Auth + Google Cloud Console                                |
 
 ## Scripts
 
