@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
-// The marketing landing page lives under `src/app/_archive/landing-page-original.tsx`
-// and is not currently routed. Visitors land directly on the sign-in screen, which
-// also surfaces a "Try the demo" entry point.
+// Public deployments (recruiter-facing) drop visitors straight into the demo.
+// Real users sign in via /sign-in directly (bookmarked / linked from emails).
+// The original marketing landing lives under `src/app/_archive/landing-page-original.tsx`
+// if it ever needs to be re-routed.
 export default function Home() {
-  redirect("/sign-in");
+  redirect("/demo");
 }

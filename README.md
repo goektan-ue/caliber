@@ -6,7 +6,7 @@
 
 Forward a pitch email — get a deal in your pipeline with files, contacts, the email archived, and a two-paragraph AI assessment scored against your firm's thesis.
 
-[Spec](docs/SPEC.md) · [Schema](docs/SCHEMA.md) · [Security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md)
+[Live demo](https://caliber.vercel.app) · [Spec](docs/SPEC.md) · [Schema](docs/SCHEMA.md) · [Security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md)
 
 ![status](https://img.shields.io/badge/status-beta-amber)
 ![license](https://img.shields.io/badge/license-proprietary-lightgrey)
@@ -165,4 +165,8 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## License
 
-Proprietary — all rights reserved.
+Proprietary — all rights reserved. Source published for review and evaluation only.
+
+---
+
+<sub>Built by [Göktan Ünsal](https://goektan.dev) — Business Informatics student, Kiel.</sub>
